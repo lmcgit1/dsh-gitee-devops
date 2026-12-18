@@ -89,7 +89,6 @@ interface SnapshotState {
     teamSettings?: {
       worklogMode: 'daily' | 'weekly';
       gitOnlySelfCommits: boolean;
-      aiMatchExecution?: 'direct_api' | 'chat' | 'silent';
     };
     aiModel?: {
       enabled: boolean;
@@ -175,7 +174,7 @@ interface SnapshotState {
 type PageMode = 'login' | 'setup-tenant' | 'setup-space' | 'workspace';
 
 const DEFAULT_GITEE_HOST = 'https://osc.gitee.work';
-const app = new App({ name: 'Gitee DevOps', version: '0.2.1' }, {});
+const app = new App({ name: 'Gitee DevOps', version: '0.3.0' }, {});
 
 let state: SnapshotState | null = null;
 let currentTab = 'overview';
@@ -245,7 +244,6 @@ let taskFieldOptionsCache: {
   fields: Record<string, { key: string; name: string; options: Array<{ label: string; value: string }> }>;
 } | null = null;
 type WorklogMode = 'daily' | 'weekly';
-type AiMatchExecutionMode = 'direct_api' | 'chat' | 'silent';
 type AiModelSource = 'dsh' | 'direct_api';
 interface DshModelEffort {
   id: string;
@@ -280,7 +278,6 @@ interface WeeklyDraftRow {
 }
 
 let favoritedOnly = false;
-let canMessageHost = false;
 let currentPage: PageMode = 'login';
 let currentWorklogMode: WorklogMode = 'daily';
 let modeInitializedFromPrefs = false;
@@ -1409,9 +1406,8 @@ function applyWorklogModeUI(mode: WorklogMode, persist = false) {
     modeSel.value = mode;
     syncSelect(modeSel);
     const gitOnlySelfCommits = ($('set-team-git-self-only') as HTMLInputElement).checked;
-    const aiMatchExecution = (($('set-team-ai-exec') as HTMLSelectElement).value || 'chat') as AiMatchExecutionMode;
     void callAppTool<{ preferences?: SnapshotState['preferences'] }>('app_save_settings', {
-      teamSettings: { worklogMode: mode, gitOnlySelfCommits, aiMatchExecution },
+      teamSettings: { worklogMode: mode, gitOnlySelfCommits },
     }).then((res) => {
       if (state && res.preferences) {
         state = { ...state, preferences: res.preferences };
@@ -2020,23 +2016,18 @@ function applyAiModelVisibility(source: AiModelSource): void {
   });
 }
 
-function getNoReasoningProviders(): DshModelCatalog['providers'] {
+function getDshProviders(): DshModelCatalog['providers'] {
   if (!dshModelCatalog?.available) return [];
-  return (dshModelCatalog.providers ?? [])
-    .map((provider) => ({
-      ...provider,
-      models: provider.models.filter((model) => model.noReasoning === true),
-    }))
-    .filter((provider) => provider.models.length > 0);
+  return (dshModelCatalog.providers ?? []).filter((provider) => provider.models.length > 0);
 }
 
 function populateDshSelects(pref?: { provider?: string; model?: string }): void {
   const providerSel = $('set-ai-dsh-provider') as HTMLSelectElement;
   const modelSel = $('set-ai-dsh-model') as HTMLSelectElement;
-  const providers = getNoReasoningProviders();
+  const providers = getDshProviders();
   if (!dshModelCatalog || providers.length === 0) {
-    providerSel.innerHTML = '<option value="">无可用无推理模型</option>';
-    modelSel.innerHTML = '<option value="">无可用无推理模型</option>';
+    providerSel.innerHTML = '<option value="">无可用模型</option>';
+    modelSel.innerHTML = '<option value="">无可用模型</option>';
     syncSelect(providerSel);
     syncSelect(modelSel);
     return;
@@ -2070,9 +2061,9 @@ function updateDshModelStatus(): void {
     status.textContent = dshModelCatalog.error || 'DSH 当前没有可用模型。';
     return;
   }
-  const providers = getNoReasoningProviders();
+  const providers = getDshProviders();
   if (providers.length === 0) {
-    status.textContent = 'DSH 当前没有支持关闭思考的可用模型。请在 DSH 模型设置中启用带「off」的模型（如 kimi-k3.1-pro 或 DeepSeek 官方模型）。';
+    status.textContent = 'DSH 当前没有可用模型。请先在 DSH 模型设置中配置模型提供商。';
     return;
   }
   const provider = ($('set-ai-dsh-provider') as HTMLSelectElement).value;
@@ -2080,9 +2071,17 @@ function updateDshModelStatus(): void {
   const model = providers
     .flatMap((group) => group.models)
     .find((item) => item.provider === provider && item.id === modelId);
-  status.textContent = model
-    ? `已选：${model.name || model.id} · ${provider} · 推理已关闭（直出结果）。${model.contextWindow ? ` 上下文 ${model.contextWindow.toLocaleString()} tokens。` : ''}`
-    : '请选择一个支持关闭思考的 DSH 模型。';
+  if (!model) {
+    status.textContent = '请选择一个 DSH 模型。';
+    return;
+  }
+  const effort = (model.reasoningEfforts ?? []).find((item) => item.id !== 'off');
+  const reasoningText = model.noReasoning
+    ? '推理已关闭（直出结果）'
+    : effort
+      ? `该模型不支持关闭思考，将使用最低推理档（${effort.name || effort.id}），生成可能较慢。`
+      : '该模型未声明推理能力。';
+  status.textContent = `已选：${model.name || model.id} · ${provider} · ${reasoningText}${model.contextWindow ? ` 上下文 ${model.contextWindow.toLocaleString()} tokens。` : ''}`;
 }
 
 async function loadDshModels(force = false): Promise<DshModelCatalog | null> {
@@ -2112,13 +2111,10 @@ async function loadDshModels(force = false): Promise<DshModelCatalog | null> {
 }
 
 function syncSettingsForm(preferences: SnapshotState['preferences']) {
-  const ts = preferences.teamSettings ?? { worklogMode: 'daily', gitOnlySelfCommits: true, aiMatchExecution: 'chat' };
+  const ts = preferences.teamSettings ?? { worklogMode: 'daily', gitOnlySelfCommits: true };
   const modeSel = $('set-team-worklog-mode') as HTMLSelectElement;
   modeSel.value = ts.worklogMode;
   syncSelect(modeSel);
-  const aiExecSel = $('set-team-ai-exec') as HTMLSelectElement;
-  aiExecSel.value = ts.aiMatchExecution ?? 'chat';
-  syncSelect(aiExecSel);
   ($('set-team-git-self-only') as HTMLInputElement).checked = ts.gitOnlySelfCommits;
 
   const am = preferences.aiModel ?? {
@@ -2144,7 +2140,7 @@ function syncSettingsForm(preferences: SnapshotState['preferences']) {
   $('set-ai-key-status').textContent = am.apiKeyConfigured ? `已配置 (${am.apiKeyMasked})` : '未配置';
   $('btn-clear-ai-key').classList.toggle('hidden', !am.apiKeyConfigured);
   const aiSource = getAiModelSource(am);
-  const aiSourceLabel = aiSource === 'dsh' ? 'DSH 模型' : '直连模型';
+  const aiSourceLabel = aiSource === 'dsh' ? 'DSH 模型' : '自定义模型';
   const aiModelReady = isAiModelUsable(am);
   const sourceSel = $('set-ai-model-source') as HTMLSelectElement;
   sourceSel.value = aiSource;
@@ -2156,22 +2152,20 @@ function syncSettingsForm(preferences: SnapshotState['preferences']) {
     updateDshModelStatus();
   }
   $('pr-ai-mode-tag').textContent = aiModelReady
-    ? (aiSource === 'dsh' ? 'DSH 模型 · AI 拟稿' : '直连模型 1~2 秒直出')
+    ? (aiSource === 'dsh' ? 'DSH 模型 · AI 拟稿' : '自定义模型 · AI 拟稿')
     : '未配模型 · 规则拟稿';
   $('pr-ai-mode-tag').className = aiModelReady ? 'pt-tag-accent' : 'pt-tag-muted';
-  if (!canMessageHost) {
-    const hintEl = $('team-global-hint');
-    if (aiModelReady) {
-      const intervalText = intervalMin >= 60 && intervalMin % 60 === 0 ? `${intervalMin / 60} 小时` : `${intervalMin} 分钟`;
-      hintEl.textContent = am.enabled
-        ? `✓ 已接入${aiSourceLabel}并开启后台每 ${intervalText} 自动总结，结果将自动更新到下方`
-        : `✓ 已配置${aiSourceLabel}，点击右上角 AI 按钮即可 1~2 秒生成草稿`;
-      hintEl.classList.remove('hidden');
-    } else {
-      hintEl.innerHTML = '当前未配置可用模型，识别将走本地 Git 规则匹配；<button type="button" class="pt-link-btn" id="btn-global-go-ai-settings">前往配置模型</button>';
-      hintEl.classList.remove('hidden');
-      $('btn-global-go-ai-settings').onclick = () => switchTab('settings');
-    }
+  const hintEl = $('team-global-hint');
+  if (aiModelReady) {
+    const intervalText = intervalMin >= 60 && intervalMin % 60 === 0 ? `${intervalMin / 60} 小时` : `${intervalMin} 分钟`;
+    hintEl.textContent = am.enabled
+      ? `✓ 已接入${aiSourceLabel}并开启后台每 ${intervalText} 自动总结，结果将自动更新到下方`
+      : `✓ 已配置${aiSourceLabel}，点击右上角 AI 按钮即可生成草稿`;
+    hintEl.classList.remove('hidden');
+  } else {
+    hintEl.innerHTML = '当前未配置可用模型，识别将走本地 Git 规则匹配；<button type="button" class="pt-link-btn" id="btn-global-go-ai-settings">前往配置模型</button>';
+    hintEl.classList.remove('hidden');
+    $('btn-global-go-ai-settings').onclick = () => switchTab('settings');
   }
 
   const td = preferences.teamTaskDefaults ?? { defaultAssigneeCurrentUser: true, extraValues: {} };
@@ -2640,7 +2634,7 @@ function bindEvents() {
         linkedTaskKey,
         linkedTaskTitle,
         commitOnly: sameBranch,
-      });
+      }, 300_000);
       if (res.workspace) {
         activeCodeWorkspace = res.workspace;
       }
@@ -2654,9 +2648,9 @@ function bindEvents() {
         }
         $('pr-draft-source-hint').textContent = res.draft.usedLlm
           ? sameBranch
-            ? '✓ 直连模型已生成 Commit Message，确认后即可提交'
-            : '✓ 直连模型已生成草稿，请确认或微调后推送创建 PR'
-          : '✓ 已根据本地改动生成草稿（配置直连模型 Key 后可获得智能语义总结）';
+            ? '✓ 模型已生成 Commit Message，确认后即可提交'
+            : '✓ 模型已生成草稿，请确认或微调后推送创建 PR'
+          : '✓ 已根据本地改动生成草稿（配置模型后可获得智能语义总结）';
       }
     } catch (err) {
       showError((err as Error).message);
@@ -2875,217 +2869,41 @@ function bindEvents() {
     const btn = $('btn-agent-match-story') as HTMLButtonElement;
     const sprintId = ($('select-sprint') as HTMLSelectElement).value;
     const isWeekly = currentWorklogMode === 'weekly';
-    const rawExecMode: AiMatchExecutionMode =
-      state?.preferences.teamSettings?.aiMatchExecution ??
-      ((($('set-team-ai-exec') as HTMLSelectElement).value || 'chat') as AiMatchExecutionMode);
-    const execMode: AiMatchExecutionMode =
-      rawExecMode === 'direct_api' || (!canMessageHost && isAiModelUsable(state?.preferences.aiModel))
-        ? 'direct_api'
-        : rawExecMode;
     const statusTarget = isWeekly ? $('weekly-batch-result') : $('new-task-result');
     const modeTag = isWeekly ? 'weekly' : 'daily';
-
-    if (execMode === 'direct_api') {
-      const mySeq = ++silentMatchSeq;
-      const prevHtml = btn.innerHTML;
-      btn.disabled = true;
-      $('agent-match-label').textContent = '模型总结中...';
-      statusTarget.textContent = '正在调用模型快速总结 Git 提交与匹配 Story...';
-      try {
-        showError();
-        const res = await callAppTool<{
-          ok: boolean;
-          reused?: boolean;
-          durationMs?: number;
-          taskDraft?: SnapshotState['preferences']['taskDraft'];
-          preferences?: SnapshotState['preferences'];
-        }>('app_run_direct_ai_draft', {
-          workspacePath: state?.git?.repoRoot,
-          mode: modeTag,
-          sprintId: sprintId || undefined,
-          force: true,
-        });
-        if (state && res.preferences) {
-          state = { ...state, preferences: res.preferences };
-        }
-        renderTaskDraft(res.taskDraft, true);
-        const secs = Math.max(0.1, Math.round((res.durationMs ?? 0) / 100) / 10);
-        statusTarget.textContent = `✓ 模型识别完成 (${secs}s)`;
-      } catch (err) {
-        statusTarget.textContent = '';
-        showError((err as Error).message);
-      } finally {
-        if (mySeq === silentMatchSeq) {
-          btn.disabled = false;
-          btn.innerHTML = prevHtml;
-          $('agent-match-label').textContent = isWeekly ? 'AI 识别本周工作' : 'AI 识别今日工作';
-          renderLucideIcons();
-        }
-      }
-      return;
-    }
-
-    if (!canMessageHost) {
+    if (!isAiModelUsable(state?.preferences.aiModel)) {
       await runIndependentDraft(btn);
       return;
     }
 
-    const isSilent = execMode === 'silent';
-
     const mySeq = ++silentMatchSeq;
-    const prevGeneratedAt = state?.preferences.taskDraft?.generatedAt ?? '';
     const prevHtml = btn.innerHTML;
     btn.disabled = true;
-    $('agent-match-label').textContent = '准备 Git 上下文...';
-    statusTarget.textContent = '正在极速读取本地 Git 提交与迭代 Story...';
-
+    $('agent-match-label').textContent = '模型总结中...';
+    statusTarget.textContent = '正在调用模型快速总结 Git 提交与匹配 Story...';
     try {
       showError();
-      const [prep] = await Promise.all([
-        callAppTool<{
-          activity: {
-            mode: WorklogMode;
-            date: string;
-            weekStart: string;
-            weekEnd: string;
-            effectiveEnd: string;
-            elapsedWorkdays: number;
-            sourceSummary: string;
-            localRepos: Array<{
-              repoRoot: string;
-              branch?: string;
-              todayCommits: string[];
-              todayCommitStats?: string;
-            }>;
-          };
-          commitFingerprint: string;
-        }>('app_prepare_ai_context', {
-          workspacePath: state?.git?.repoRoot,
-          mode: modeTag,
-          sprintId,
-        }),
-        storiesCache.length === 0 ? loadStories(sprintId || undefined) : Promise.resolve(),
-      ]);
-
-      const { activity, commitFingerprint } = prep;
-      const totalCommits = activity.localRepos.reduce((sum, r) => sum + r.todayCommits.length, 0);
-      if (totalCommits === 0) {
-        await runIndependentDraft(btn);
-        statusTarget.textContent = isWeekly ? '暂未检测到本周 Git 提交' : '暂未检测到今日 Git 提交';
-        return;
+      const res = await callAppTool<{
+        ok: boolean;
+        reused?: boolean;
+        durationMs?: number;
+        taskDraft?: SnapshotState['preferences']['taskDraft'];
+        preferences?: SnapshotState['preferences'];
+      }>('app_run_direct_ai_draft', {
+        workspacePath: state?.git?.repoRoot,
+        mode: modeTag,
+        sprintId: sprintId || undefined,
+        force: true,
+      }, 300_000);
+      if (state && res.preferences) {
+        state = { ...state, preferences: res.preferences };
       }
-
-      if (
-        state?.preferences.taskDraft &&
-        state.preferences.taskDraft.commitFingerprint === commitFingerprint
-      ) {
-        renderTaskDraft(state.preferences.taskDraft, true);
-        statusTarget.textContent = '✓ 提交无新增变化，已秒复用上次识别结果（点清除/重置可重算）';
-        return;
-      }
-
-      const repoBlocks = activity.localRepos
-        .filter((r) => r.todayCommits.length > 0)
-        .map((r) => {
-          const statLines = (r.todayCommitStats || '').split('\n').slice(0, 35).join('\n');
-          return [
-            `仓库: ${r.repoRoot} (分支: ${r.branch || '-'})`,
-            `提交:\n${r.todayCommits.map((c) => `- ${c}`).join('\n')}`,
-            statLines ? `文件改动统计:\n${statLines}` : '',
-          ]
-            .filter(Boolean)
-            .join('\n');
-        })
-        .join('\n\n')
-        .slice(0, 2800);
-
-      const storyLines = storiesCache.length
-        ? storiesCache.map((s) => `- ${s.key}: ${s.name} [${s.status}]`).join('\n')
-        : '（暂无 Story 列表，请直接总结标题）';
-
-      const ruleBlock = isWeekly
-        ? [
-            `模式: weekly（本周 ${activity.weekStart} ~ ${activity.effectiveEnd}，已过 ${activity.elapsedWorkdays} 个工作日）`,
-            `拆分规则: **必须按「提交日期 + Story」拆分**，每条 Task 只能覆盖一天（startDate=endDate，workloadDays 为当天 1 人天的分摊）；同一个 Story 跨多天必须逐日拆，同一天匹配多个不同 Story 时每个 Story 各生成 1 条，禁止把所有提交都归到同一个 Story。parentKey 必须是该 Task 对应提交真实匹配的 Story，没有明确匹配时留空；不虚构未来日期；最多 5 条。`,
-          ].join('\n')
-        : `模式: daily（今日 ${activity.date}），匹配 1~3 个候选 Story 并生成精简 Task 标题（建议人天 1）。`;
-
-      const promptText = [
-        `请直接根据以下已收集好的 Git 提交与迭代 Story 生成工时草稿（sprintId: ${sprintId || '当前迭代'}）：`,
-        ruleBlock,
-        ``,
-        `## Git 提交与文件变更`,
-        repoBlocks,
-        ``,
-        `## 当前迭代可选 Story`,
-        storyLines,
-        ``,
-        `重要：**请勿**再调用 team_collect_today_activity、team_list_sprint_stories、open_devops_panel 或任何终端/git 命令。请直接分析上方信息，**仅调用 1 次 \`team_stage_task_draft\`**（参数需带 \`mode: "${modeTag}"\`, \`sprintId: "${sprintId || ''}"\`, \`sourceSummary: ${JSON.stringify(activity.sourceSummary)}\`, \`commitFingerprint: ${JSON.stringify(commitFingerprint)}\`）保存草稿，并用一句话简要答复匹配结果即可。`,
-      ].join('\n');
-
-      $('agent-match-label').textContent = isSilent ? '后台识别中...' : 'AI 识别中...';
-      statusTarget.textContent = isSilent
-        ? '已启动后台静默识别（不插入当前对话），完成后自动回填...'
-        : '已发送给当前对话模型（1 轮直填中），完成后将自动回填草稿...';
-
-      const sendParams = isSilent
-        ? ({
-            role: 'user',
-            content: [{ type: 'text', text: promptText }],
-            _meta: { 'com.google.antigravity/message': { target: 'new' } },
-          } as Parameters<typeof app.sendMessage>[0])
-        : {
-            role: 'user' as const,
-            content: [{ type: 'text' as const, text: promptText }],
-          };
-
-      const sendRes = await app.sendMessage(sendParams);
-      if (sendRes?.isError) {
-        throw new Error(
-          isSilent
-            ? '启动后台静默会话失败，可在「设置 → AI 识别执行方式」切换为当前对话模式重试'
-            : '发送给当前对话失败，请稍后重试',
-        );
-      }
-
-      const meta = (sendRes as { _meta?: Record<string, { conversationId?: string }> })?._meta;
-      const bgConversationId = isSilent ? meta?.['com.google.antigravity/message']?.conversationId : undefined;
-
-      // Poll lightweight preferences store (0.2ms/tick) so panel updates the moment team_stage_task_draft writes
-      const deadline = Date.now() + (isSilent ? 90_000 : 60_000);
-      let filled = false;
-      while (Date.now() < deadline && mySeq === silentMatchSeq) {
-        await new Promise((r) => setTimeout(r, 800));
-        if (mySeq !== silentMatchSeq) return;
-        const polled = await callAppTool<{
-          taskDraft?: SnapshotState['preferences']['taskDraft'];
-          preferences?: SnapshotState['preferences'];
-        }>('app_poll_task_draft', {});
-        const nextGen = polled.taskDraft?.generatedAt;
-        if (nextGen && nextGen !== prevGeneratedAt) {
-          if (state && polled.preferences) {
-            state = { ...state, preferences: polled.preferences };
-          }
-          renderTaskDraft(polled.taskDraft, true);
-          let cleanupNote = '';
-          if (bgConversationId) {
-            const cleanRes = await callAppTool<{ ok?: boolean }>(
-              'app_cleanup_conversation',
-              { conversationId: bgConversationId },
-            ).catch(() => ({ ok: false }));
-            if (cleanRes?.ok) cleanupNote = '（已自动清理临时会话）';
-          }
-          statusTarget.textContent = `✓ AI 识别完成并已回填草稿${cleanupNote}`;
-          filled = true;
-          break;
-        }
-      }
-      if (!filled && mySeq === silentMatchSeq) {
-        statusTarget.textContent = '识别耗时较长，完成后可点击右上角「刷新数据」查看回填结果';
-      }
+      renderTaskDraft(res.taskDraft, true);
+      const secs = Math.max(0.1, Math.round((res.durationMs ?? 0) / 100) / 10);
+      statusTarget.textContent = `✓ 模型识别完成 (${secs}s)`;
     } catch (err) {
-      showError((err as Error).message);
       statusTarget.textContent = '';
+      showError((err as Error).message);
     } finally {
       if (mySeq === silentMatchSeq) {
         btn.disabled = false;
@@ -3095,7 +2913,6 @@ function bindEvents() {
       }
     }
   };
-
   $('btn-clear-draft').onclick = async () => {
     silentMatchSeq += 1;
     const res = await callAppTool<{ preferences?: SnapshotState['preferences'] }>('app_clear_task_draft', {});
@@ -3370,20 +3187,12 @@ function bindEvents() {
       dshProvider = ($('set-ai-dsh-provider') as HTMLSelectElement).value.trim();
       dshModelId = ($('set-ai-dsh-model') as HTMLSelectElement).value.trim();
     }
-    const currentExec = (($('set-team-ai-exec') as HTMLSelectElement).value || 'chat') as AiMatchExecutionMode;
-    const nextExec: AiMatchExecutionMode = clearApiKey
-      ? currentExec === 'direct_api'
-        ? 'chat'
-        : currentExec
-      : !hadKey && rawKey
-        ? 'direct_api'
-        : currentExec;
 
     const worklogMode = ($('set-team-worklog-mode') as HTMLSelectElement).value as WorklogMode;
     const gitOnlySelfCommits = ($('set-team-git-self-only') as HTMLInputElement).checked;
 
     const res = await callAppTool<{ preferences?: SnapshotState['preferences'] }>('app_save_settings', {
-      teamSettings: { worklogMode, gitOnlySelfCommits, aiMatchExecution: nextExec },
+      teamSettings: { worklogMode, gitOnlySelfCommits },
       aiModel: {
         enabled,
         source,
@@ -3404,7 +3213,7 @@ function bindEvents() {
       state = { ...state, preferences: res.preferences };
       syncSettingsForm(res.preferences);
     }
-    flashSaved('set-ai-saved-msg', !hadKey && rawKey ? '✓ Key 已保存，已自动启用直连模式' : '✓ 已自动保存');
+    flashSaved('set-ai-saved-msg', !hadKey && rawKey ? '✓ Key 已保存' : '✓ 已自动保存');
   };
 
   $('set-ai-auto-enabled').onchange = () => saveAiModelSettings(false);
@@ -3468,7 +3277,7 @@ function bindEvents() {
               },
             }
           : { baseUrl, apiKey, model: directModel }),
-      });
+      }, 180_000);
       flashSaved('set-ai-saved-msg', `✓ 连接成功 (${res.latencyMs}ms)`);
     } catch (err) {
       showError(`模型连接失败：${(err as Error).message}`);
@@ -3482,10 +3291,9 @@ function bindEvents() {
     showError();
     const worklogMode = ($('set-team-worklog-mode') as HTMLSelectElement).value as WorklogMode;
     const gitOnlySelfCommits = ($('set-team-git-self-only') as HTMLInputElement).checked;
-    const aiMatchExecution = (($('set-team-ai-exec') as HTMLSelectElement).value || 'chat') as AiMatchExecutionMode;
     applyWorklogModeUI(worklogMode, false);
     const res = await callAppTool<{ preferences?: SnapshotState['preferences'] }>('app_save_settings', {
-      teamSettings: { worklogMode, gitOnlySelfCommits, aiMatchExecution },
+      teamSettings: { worklogMode, gitOnlySelfCommits },
     });
     if (state && res.preferences) {
       state = { ...state, preferences: res.preferences };
@@ -3494,7 +3302,6 @@ function bindEvents() {
   };
 
   $('set-team-worklog-mode').onchange = () => saveTeamModeSettings('set-task-saved-msg');
-  $('set-team-ai-exec').onchange = () => saveTeamModeSettings('set-ai-saved-msg');
   $('set-team-git-self-only').onchange = () => saveTeamModeSettings('set-task-saved-msg');
 
   const saveTaskDefaults = async () => {
@@ -3696,12 +3503,6 @@ async function bootstrap() {
   const ctx = app.getHostContext();
   if (ctx?.theme) applyDocumentTheme(ctx.theme);
   if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
-
-  const caps = app.getHostCapabilities();
-  canMessageHost = Boolean(caps?.message);
-  if (!canMessageHost) {
-    $('team-global-hint').classList.remove('hidden');
-  }
 
   // Wait briefly for entrypoint tool-result push (open_devops_panel) to avoid duplicate app_get_state RPC
   if (!initialSnapshotResolved) {

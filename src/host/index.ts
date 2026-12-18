@@ -1,10 +1,10 @@
 /**
  * DeepSeek Harness host half for Gitee DevOps.
  *
- * The original Antigravity plugin is an MCP App: its server exposes tools and
- * an inline HTML panel. This host adapts those tools to DSH's tool registry,
- * serves the original single-file panel UI, and exposes an authenticated tool
- * proxy for the MCP Apps bridge in the client half.
+ * The Gitee DevOps MCP server exposes tools and an inline HTML panel. This
+ * host adapts those tools to DSH's tool registry, serves the single-file panel
+ * UI, and exposes an authenticated tool proxy for the MCP Apps bridge in the
+ * client half.
  */
 import fs from "node:fs/promises";
 import { readFileSync } from "node:fs";
@@ -21,11 +21,10 @@ export const inject = ["tools", "webServer", "skills"];
 
 interface HostConfig {
   dataDir?: string;
-  legacyDataDir?: string;
   giteeCliPath?: string;
 }
 
-/** The original Antigravity plugin exposed these 11 tools to the model. */
+/** These 11 tools are exposed to the model. */
 const AGENT_TOOLS = new Set([
   "open_devops_panel",
   "get_devops_preferences",
@@ -152,29 +151,8 @@ function sendJson(response: any, status: number, value: unknown): void {
   response.end(body);
 }
 
-async function copyLegacyPreferences(dataDir: string, legacyDataDir: string): Promise<void> {
-  await fs.mkdir(dataDir, { recursive: true });
-  for (const name of ["preferences.json", "cache.json"]) {
-    const target = path.join(dataDir, name);
-    try {
-      await fs.access(target);
-      continue;
-    } catch {
-      // Missing in the new data directory: copy the original Antigravity state once.
-    }
-    try {
-      await fs.copyFile(path.join(legacyDataDir, name), target, fs.constants.COPYFILE_EXCL);
-    } catch (error: any) {
-      if (error?.code !== "ENOENT" && error?.code !== "EEXIST") throw error;
-    }
-  }
-}
-
 export function apply(ctx: any, config: HostConfig = {}): void {
   const dataDir = path.resolve(config.dataDir?.trim() || path.join(os.homedir(), ".dsh", "gitee-devops"));
-  const legacyDataDir = path.resolve(
-    config.legacyDataDir?.trim() || path.join(os.homedir(), ".gemini", "antigravity", "plugin_data", "gitee-devops"),
-  );
   if (config.giteeCliPath?.trim()) process.env.GITEE_CLI_PATH = config.giteeCliPath.trim();
 
   let stopped = false;
@@ -218,14 +196,13 @@ export function apply(ctx: any, config: HostConfig = {}): void {
   };
 
   const ready = (async () => {
-    await copyLegacyPreferences(dataDir, legacyDataDir);
     if (stopped) return;
 
     const created = createGiteeDevOpsServer(dataDir, { dshModel });
     server = created.server;
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
-    const mcpClient = new Client({ name: "dsh-gitee-devops", version: "0.2.1" });
+    const mcpClient = new Client({ name: "dsh-gitee-devops", version: "0.3.0" });
     await mcpClient.connect(clientTransport);
     client = mcpClient;
     if (stopped) return;
@@ -289,7 +266,7 @@ export function apply(ctx: any, config: HostConfig = {}): void {
           }
         },
       }),
-    "gitee-devops: original panel UI",
+    "gitee-devops: panel UI bridge",
   );
 
   ctx.effect(

@@ -1,7 +1,7 @@
 /**
  * DSH model adapter for Gitee DevOps.
  *
- * This bridges the original MCP server to the Host's ctx.llm service. The
+ * This bridges the Gitee DevOps MCP server to the Host's ctx.llm service. The
  * server only knows a small DshModelRuntime interface, so it keeps working in
  * standalone/tests without DSH; when mounted here it resolves the current DSH
  * default or an explicit provider/model/effort selection and streams chunks.
@@ -193,22 +193,22 @@ function noReasoningModeFromInfo(info: any): NoReasoningMode {
   return null;
 }
 
-async function inspectNoReasoningMode(
-  llm: any,
-  provider: string,
-  model: string,
-  signal?: AbortSignal,
-): Promise<NoReasoningMode> {
-  const info = await llm.resolveModelInfo(provider, model, signal);
-  return noReasoningModeFromInfo(info);
+function pickReasoningEffort(info: any, preferred?: string): string | undefined {
+  const efforts = Array.isArray(info?.reasoning?.efforts) ? info.reasoning.efforts : [];
+  if (!info?.reasoning || efforts.length === 0) return undefined;
+  if (efforts.some((effort: any) => effort?.id === "off")) return "off";
+  const requested = preferred?.trim();
+  if (requested && efforts.some((effort: any) => effort?.id === requested)) return requested;
+  const first = efforts.find((effort: any) => typeof effort?.id === "string" && effort.id !== "off");
+  return typeof first?.id === "string" ? first.id : undefined;
 }
 
-async function resolveNoReasoningTarget(
+async function resolveDshTarget(
   ctx: any,
   llm: any,
-  selection: { followDefault?: boolean; provider?: string; model?: string } | undefined,
+  selection: { followDefault?: boolean; provider?: string; model?: string; reasoningEffort?: string } | undefined,
   signal?: AbortSignal,
-): Promise<{ provider: string; model: string; reasoningEffort?: "off" }> {
+): Promise<{ provider: string; model: string; reasoningEffort?: string }> {
   let requestedProvider = textOf(selection?.provider).trim();
   let requestedModel = textOf(selection?.model).trim();
   if (selection?.followDefault !== false) {
@@ -221,15 +221,17 @@ async function resolveNoReasoningTarget(
 
   if (requestedProvider && requestedModel) {
     try {
-      const mode = await inspectNoReasoningMode(llm, requestedProvider, requestedModel, signal);
-      if (mode === "off") {
-        return { provider: requestedProvider, model: requestedModel, reasoningEffort: "off" };
-      }
-      if (mode === "omit") {
-        return { provider: requestedProvider, model: requestedModel };
-      }
+      const info = await llm.resolveModelInfo(requestedProvider, requestedModel, signal);
+      const reasoningEffort = pickReasoningEffort(info, selection?.reasoningEffort);
+      return {
+        provider: requestedProvider,
+        model: requestedModel,
+        ...(reasoningEffort ? { reasoningEffort } : {}),
+      };
     } catch {
-      // A stale or unavailable selected route falls through to the DSH catalog.
+      // Capability metadata can be temporarily unavailable. Keep the selected
+      // route and let prepareCall use the provider's normal defaults.
+      return { provider: requestedProvider, model: requestedModel };
     }
   }
 
@@ -256,21 +258,23 @@ async function resolveNoReasoningTarget(
       const modelId = textOf(item?.id);
       if (!modelId) continue;
       try {
-        const mode = await inspectNoReasoningMode(llm, providerId, modelId, signal);
-        if (mode === "off") return { provider: providerId, model: modelId, reasoningEffort: "off" };
-        if (mode === "omit") return { provider: providerId, model: modelId };
+        const info = await llm.resolveModelInfo(providerId, modelId, signal);
+        const reasoningEffort = pickReasoningEffort(info, selection?.reasoningEffort);
+        return {
+          provider: providerId,
+          model: modelId,
+          ...(reasoningEffort ? { reasoningEffort } : {}),
+        };
       } catch {
-        // Try the next catalog model.
+        continue;
       }
     }
   }
-  throw new Error(
-    "DSH 当前没有支持关闭思考的可用模型。请先在 DSH 模型设置中启用支持「关闭思考（off）」的模型，或在 Gitee 设置中切换为自定义 API。",
-  );
+  throw new Error("DSH 当前没有可用模型。请先在 DSH 模型设置中配置模型提供商，或在 Gitee 设置中切换到自定义模型。");
 }
 
 /**
- * Create the per-plugin runtime handed to the original Gitee DevOps server.
+ * Create the per-plugin runtime handed to the Gitee DevOps MCP server.
  * Each call resolves its route against the live DSH services and credentials;
  * the plugin never reads or stores an API key for DSH-sourced calls.
  */
@@ -284,26 +288,16 @@ export function createDshModelRuntime(ctx: any): DshModelRuntime {
         typeof options.timeoutMs === "number" && options.timeoutMs > 0 ? options.timeoutMs : 0,
         90_000,
       );
-      // Reasoning tokens share the provider's output budget. Original direct
-      // calls disabled thinking; DSH models such as Flash-1214 have no "off"
-      // effort, so give their lowest effort enough room to emit the JSON too.
+      // Reasoning tokens share the provider's output budget. Models without
+      // "off" are called at their lowest available effort, so leave enough
+      // output room for their reasoning plus the JSON result.
       const maxTokens = typeof options.maxTokens === "number" && options.maxTokens > 0
         ? Math.min(8192, Math.max(options.maxTokens * 12, 2048))
         : undefined;
       const deadline = withTimeout(options.signal, timeoutMs);
       try {
         deadline.signal.throwIfAborted();
-        const target = await resolveNoReasoningTarget(ctx, llm, selection, deadline.signal);
-        const requestedProvider = textOf(selection?.provider).trim();
-        const requestedModel = textOf(selection?.model).trim();
-        if (
-          (requestedProvider && target.provider !== requestedProvider) ||
-          (requestedModel && target.model !== requestedModel)
-        ) {
-          ctx.logger?.warn?.(
-            `[gitee-devops] ${requestedProvider}/${requestedModel} 不支持关闭思考，已自动改用 ${target.provider}/${target.model}`,
-          );
-        }
+        const target = await resolveDshTarget(ctx, llm, selection, deadline.signal);
         const call = await llm.prepareCall(
           {
             provider: target.provider,
@@ -355,7 +349,7 @@ export function createDshModelRuntime(ctx: any): DshModelRuntime {
         }
         if (!text.trim()) {
           if (finish?.reason?.kind === "max-tokens") {
-            throw new Error(`DSH 模型输出达到 token 上限，未返回正文${reasoningChars ? `（推理输出 ${reasoningChars} 字）` : ""}。请重试，或换用可关闭思考的模型。`);
+            throw new Error(`DSH 模型输出达到 token 上限，未返回正文${reasoningChars ? `（推理输出 ${reasoningChars} 字）` : ""}。请重试，或换用其他模型。`);
           }
           throw new Error(`DSH 模型未返回正文内容${reasoningChars ? `（仅返回了 ${reasoningChars} 字思考过程）` : ""}。`);
         }

@@ -94,7 +94,7 @@ export function createGiteeDevOpsServer(
 
   const server = new McpServer({
     name: 'gitee-devops',
-    version: '0.2.1',
+    version: '0.3.0',
   });
 
   // Pre-warm local files (preferences, cache, UI HTML) in background without spawning CLI subprocesses
@@ -109,7 +109,7 @@ export function createGiteeDevOpsServer(
       : Promise.resolve(),
   ]).catch(() => {});
 
-  // 1. UI Resource for the Antigravity aux_pane / global view
+  // 1. MCP Apps UI resource for hosts that render the panel inline.
   server.registerResource(
     'Gitee DevOps Panel',
     APP_URI,
@@ -155,11 +155,6 @@ export function createGiteeDevOpsServer(
       },
       _meta: {
         ui: { resourceUri: APP_URI },
-        'com.google.antigravity/ui': {
-          entrypoints: [
-            { type: 'global', title: 'Gitee DevOps' },
-          ],
-        },
       },
     },
     async ({ workspacePath }) => {
@@ -188,13 +183,7 @@ export function createGiteeDevOpsServer(
     },
     async ({ workspacePath }) => {
       const snapshot = await service.getSnapshotState(workspacePath);
-      const payload = {
-        ...snapshot,
-        capabilities: {
-          conversationService: cli.hasConversationService(),
-        },
-      };
-      return jsonResult(JSON.stringify(payload, null, 2), payload as unknown as Record<string, unknown>);
+      return jsonResult(JSON.stringify(snapshot, null, 2), snapshot as unknown as Record<string, unknown>);
     },
   );
 
@@ -352,7 +341,7 @@ export function createGiteeDevOpsServer(
     'team_stage_task_draft',
     {
       title: 'Stage AI-Matched Task Draft Candidates into Panel',
-      description: 'Save AI-matched Story + generated Task candidates into preferences.taskDraft. In weekly mode, ALWAYS merge commits belonging to the same Story or same day into 1 card, never invent future dates past activity.effectiveEnd, and cap total workloadDays at activity.elapsedWorkdays (e.g. 1 card of 1 day on Monday).',
+      description: 'Save AI-matched Story + generated Task candidates into preferences.taskDraft. In weekly mode, split candidates by commit date + Story (one daily Task per Story per day; multiple Stories on a day each get a card; same Story across days gets one card per day), keep each day total at 1 person-day, never invent future dates past activity.effectiveEnd, and cap total workloadDays at activity.elapsedWorkdays (e.g. 1 card of 1 day on Monday).',
       inputSchema: {
         mode: z.enum(['daily', 'weekly']).optional().describe('Target worklog mode (daily or weekly).'),
         sprintId: z.string().optional().describe('Matched sprint ID.'),
@@ -820,25 +809,6 @@ export function createGiteeDevOpsServer(
   );
 
   server.registerTool(
-    'app_prepare_ai_context',
-    {
-      title: 'Fast Local Git Activity & Fingerprint Preloader',
-      inputSchema: {
-        workspacePath: z.string().optional(),
-        mode: z.enum(['daily', 'weekly']).optional(),
-        sprintId: z.string().optional(),
-      },
-      _meta: appOnly,
-    },
-    async ({ workspacePath, mode, sprintId }) => {
-      if (workspacePath) lastWorkspacePath = workspacePath;
-      const activity = await service.collectTodayWorkActivity(workspacePath ?? lastWorkspacePath, undefined, mode);
-      const commitFingerprint = `${activity.commitFingerprint}:${sprintId ?? ''}`;
-      return jsonResult('ok', { ok: true, activity, commitFingerprint });
-    },
-  );
-
-  server.registerTool(
     'app_auto_draft_task',
     {
       title: 'Auto Collect Daily/Weekly Git Work & Stage Draft',
@@ -953,19 +923,6 @@ export function createGiteeDevOpsServer(
   );
 
   server.registerTool(
-    'app_cleanup_conversation',
-    {
-      title: 'Delete Temporary Silent Background Conversation',
-      inputSchema: { conversationId: z.string() },
-      _meta: appOnly,
-    },
-    async ({ conversationId }) => {
-      const res = await cli.cleanupTemporaryConversation(conversationId);
-      return jsonResult(res.ok ? res.action : (res.error || 'skipped'), res as unknown as Record<string, unknown>);
-    },
-  );
-
-  server.registerTool(
     'app_save_settings',
     {
       title: 'Save Plugin Settings (Team / Code / Pipe)',
@@ -973,7 +930,6 @@ export function createGiteeDevOpsServer(
         teamSettings: z.object({
           worklogMode: z.enum(['daily', 'weekly']),
           gitOnlySelfCommits: z.boolean(),
-          aiMatchExecution: z.enum(['direct_api', 'chat', 'silent']).optional(),
         }).optional(),
         aiModel: z.object({
           enabled: z.boolean().optional(),
@@ -1024,7 +980,6 @@ export function createGiteeDevOpsServer(
           : incomingKey
             ? incomingKey
             : prevKey;
-        const justAddedKey = !prevKey && Boolean(incomingKey);
         const nextAiModel = args.aiModel
           ? {
               ...cur.aiModel,
@@ -1048,12 +1003,7 @@ export function createGiteeDevOpsServer(
               ...cur.teamSettings,
               ...args.teamSettings,
             }
-          : justAddedKey
-            ? {
-                ...cur.teamSettings,
-                aiMatchExecution: 'direct_api' as const,
-              }
-            : cur.teamSettings;
+          : cur.teamSettings;
         return {
           ...cur,
           ...(args.activeRepo !== undefined ? { activeRepo: args.activeRepo || undefined } : {}),

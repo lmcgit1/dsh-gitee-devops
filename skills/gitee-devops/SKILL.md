@@ -7,9 +7,9 @@ description: Use when the user wants to open the Gitee DevOps panel in DeepSeek 
 
 This plugin bridges DeepSeek Harness with `gitee-cli` and persists user preferences (active tenant/space, preferred repo, active pipeline, and Team worklog presets) in `~/.dsh/gitee-devops/preferences.json` (or the configured `dataDir`).
 
-The visual panel is the original Gitee DevOps UI from Antigravity. In DeepSeek Harness it is opened by clicking **Gitee DevOps** in the left sidebar; `open_devops_panel` refreshes the shared snapshot context for the agent but does not itself switch the UI.
+The visual panel is the Gitee DevOps UI. In DeepSeek Harness it is opened by clicking **Gitee DevOps** in the left sidebar; `open_devops_panel` refreshes the shared snapshot context for the agent but does not itself switch the UI.
 
-This DSH host does not expose the MCP Apps `ui/message` bridge. In the panel's AI-match execution settings, the chat-Agent and background-Antigravity options therefore fall back to the direct model API (when a key is configured) or to local rules; use `direct_api` when you want predictable model summarization.
+AI recognition uses the configured DSH model or custom model; when no model is configured it falls back to local Git rules.
 
 ## Core Workflow Rules
 
@@ -29,7 +29,7 @@ This DSH host does not expose the MCP Apps `ui/message` bridge. In the panel's A
    1. Read `teamSettings` (`worklogMode`: `daily` or `weekly`) and `teamTaskDefaults` from `get_devops_preferences`. Call `team_collect_today_activity` to gather local Git commits and commit diff stats (for today in `daily` mode, or Monday-to-now in `weekly` mode; inspect `git show <sha>` in `repoRoot` if deeper code context is needed).
    2. Call `team_list_sprint_stories` (selecting the current sprint by date range) to list Stories in the active sprint:
       - In **`daily`** mode: match 1–3 candidate Stories and generate concise Task titles (`1` person-day today).
-      - In **`weekly`** mode: **merge commits under the same Story (or on the same single day) into ONE Task card** instead of splitting commits 1-for-1 into cards! Respect `elapsedWorkdays` and actual commit dates up to `today` (never fabricate future dates past `today` or split Monday's commits across Tue–Fri; e.g., on Monday with `elapsedWorkdays = 1`, generate 1 card for `[monday, monday]` with `1` person-day; on Friday across multiple distinct Stories, split 1–3 cards summing to `5` person-days).
+      - In **`weekly`** mode: **split by commit date + Story**, one Task card per day and Story; the same Story across multiple days becomes multiple daily cards, and multiple Stories on one day become separate cards. Keep each day's total at 1 person-day (e.g. 0.5 + 0.5 when two Stories share a day), respect `elapsedWorkdays` and commit dates up to `today`, never fabricate future dates, and cap the week at 5 cards.
    3. Call `team_stage_task_draft` (passing `mode`) so candidate pills or weekly Task checklist cards auto-populate the shared state. Tell the user to open the Gitee DevOps panel from the left sidebar for visual confirmation.
    4. Once confirmed (or when asked to submit in chat), call `team_create_task` for each task with `parentKey` set to its Story and `autoTransitionToCheck: true` to fill defaults, Planned+Actual dates/workload, and transition to **「工时核对中」**.
 

@@ -1,11 +1,10 @@
 /**
  * DeepSeek Harness client half for Gitee DevOps.
  *
- * The original Antigravity panel is kept byte-for-byte as its single-file
- * HTML/CSS/JS app and rendered in the main panel. A small MCP Apps host bridge
- * connects that UI to DSH: it provides host theme variables, forwards the
- * UI's tool calls to the DSH host, and primes the panel with the same
- * open_devops_panel snapshot used by the original host.
+ * The Gitee DevOps panel is served as a single-file HTML/CSS/JS app and
+ * rendered in the main panel. A small MCP Apps host bridge connects that UI to
+ * DSH: it provides host theme variables, forwards the UI's tool calls to the
+ * DSH host, and primes the panel with the same open_devops_panel snapshot.
  */
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -58,10 +57,10 @@ function readFont(value: string, fallback: string): string {
 }
 
 /**
- * Map DSH's semantic aliases to the CSS variables the original Antigravity
- * panel already consumes. No page-local hex colors are introduced: the
+ * Map DSH's semantic aliases to the CSS variables the Gitee DevOps panel
+ * already consumes. No page-local hex colors are introduced: the
  * values are read live from the host theme and forwarded through the MCP
- * Apps hostContext, so switching DSH themes also restyles the original UI.
+ * Apps hostContext, so switching DSH themes also restyles the panel.
  */
 function makeHostContext(theme?: ThemeSnapshot): any {
   const dark =
@@ -129,28 +128,6 @@ async function postTool(name: string, args: Record<string, unknown> = {}, signal
   return (await response.json()) as any;
 }
 
-/**
- * The original HTML file stays byte-for-byte untouched. Add one runtime note
- * in its settings section so the DSH limitation is visible where the affected
- * AI-execution options live.
- */
-function annotateIntegratedUi(iframe: HTMLIFrameElement): void {
-  try {
-    const doc = iframe.contentDocument;
-    if (!doc || doc.getElementById("dsh-ai-fallback-note")) return;
-    const select = doc.getElementById("set-team-ai-exec");
-    const section = select?.closest(".pt-settings-section");
-    if (!section) return;
-    const note = doc.createElement("div");
-    note.id = "dsh-ai-fallback-note";
-    note.className = "pt-command-box";
-    note.textContent = "DSH 集成说明：当前宿主未接入 MCP Apps 的 ui/message（对话转发）。选择「当前对话 Agent」或「后台 Antigravity 会话」时，会自动回退为直连模型或本地规则。";
-    section.querySelector(".pt-settings-header")?.insertAdjacentElement("afterend", note);
-  } catch {
-    // A cross-origin or unloaded document simply gets no integration note.
-  }
-}
-
 function GiteeFrame({ theme }: { theme?: ThemeSnapshot }) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const bridgeRef = useRef<AppBridge | null>(null);
@@ -182,7 +159,7 @@ function GiteeFrame({ theme }: { theme?: ThemeSnapshot }) {
         await activeBridge.sendToolInput({ arguments: {} });
         await activeBridge.sendToolResult(result);
       } catch (error) {
-        // The original UI falls back to its own app_get_state refresh after 90 ms.
+        // The panel falls back to its own app_get_state refresh after 90 ms.
         console.warn("[gitee-devops] initial snapshot push failed", error);
       }
     };
@@ -264,7 +241,6 @@ function GiteeFrame({ theme }: { theme?: ThemeSnapshot }) {
 
   const handleFrameLoad = (event: React.SyntheticEvent<HTMLIFrameElement>) => {
     const iframe = event.currentTarget;
-    annotateIntegratedUi(iframe);
     try {
       if (!iframe.contentDocument?.getElementById("app")) {
         setBridgeError("Gitee DevOps 面板 UI 未能加载。点击重试重新加载。");

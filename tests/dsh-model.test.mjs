@@ -110,8 +110,8 @@ test("getDshModelCatalog identifies models that can run without reasoning", asyn
   );
 });
 
-test("a selected model without off automatically falls back to an off-capable DSH model", async () => {
-  const { ctx, prepared, warnings } = makeCtx();
+test("a selected model without off keeps the selection and uses its lowest reasoning effort", async () => {
+  const { ctx, prepared } = makeCtx();
   const runtime = createDshModelRuntime(ctx);
   const text = await runtime.complete(
     { followDefault: false, provider: "moark", model: "deepseek-v4-flash", reasoningEffort: "" },
@@ -120,11 +120,10 @@ test("a selected model without off automatically falls back to an off-capable DS
   );
   assert.equal(text, '{"ok":true}');
   assert.equal(prepared[0].provider, "moark");
-  assert.equal(prepared[0].model, "kimi-k3.1-pro");
-  assert.equal(prepared[0].reasoningEffort, "off");
+  assert.equal(prepared[0].model, "deepseek-v4-flash");
+  assert.equal(prepared[0].reasoningEffort, "low");
   assert.equal(prepared[0].maxTokens, 8192);
   assert.equal(prepared[0].temperature, undefined);
-  assert.match(warnings[0], /deepseek-v4-flash.*kimi-k3\.1-pro/);
 });
 
 test("explicit off-capable selection ignores any saved effort and always closes reasoning", async () => {
@@ -152,29 +151,30 @@ test("a non-reasoning model is called without a reasoning effort", async () => {
   assert.equal(prepared[0].reasoningEffort, undefined);
 });
 
-test("no off-capable model produces an actionable error", async () => {
-  const { ctx } = makeCtx({ models: ["deepseek-v4-flash"] });
+test("no available DSH model produces an actionable error", async () => {
+  const { ctx } = makeCtx({ models: [] });
   const runtime = createDshModelRuntime(ctx);
   await assert.rejects(
     () => runtime.complete(
-      { followDefault: false, provider: "moark", model: "deepseek-v4-flash", reasoningEffort: "" },
+      { followDefault: false, provider: "", model: "", reasoningEffort: "" },
       [{ role: "user", content: "test" }],
       { maxTokens: 700, timeoutMs: 5_000 },
     ),
-    /没有支持关闭思考的可用模型/,
+    /没有可用模型/,
   );
 });
 
-test("legacy followDefault preference also resolves to a no-reasoning model", async () => {
+test("followDefault resolves to the current DSH default model and its lowest effort", async () => {
   const { ctx, prepared } = makeCtx();
   const runtime = createDshModelRuntime(ctx);
   await runtime.complete(
-    { followDefault: true, provider: "", model: "", reasoningEffort: "high" },
+    { followDefault: true, provider: "", model: "", reasoningEffort: "" },
     [{ role: "user", content: "test" }],
     { maxTokens: 700, timeoutMs: 5_000 },
   );
-  assert.equal(prepared[0].model, "kimi-k3.1-pro");
-  assert.equal(prepared[0].reasoningEffort, "off");
+  assert.equal(prepared[0].provider, "moark");
+  assert.equal(prepared[0].model, "deepseek-v4-flash");
+  assert.equal(prepared[0].reasoningEffort, "low");
 });
 
 test("finish max-tokens without text reports a clear diagnostic including reasoning length", async () => {

@@ -61,6 +61,9 @@ test("bundle manifest exposes the migrated Gitee UI, DSH model controls, client 
   assert.match(uiHtml, /set-ai-model-source/);
   assert.match(uiHtml, /set-ai-dsh-provider/);
   assert.match(uiHtml, /DSH 可用模型/);
+  assert.equal(uiHtml.includes("set-team-ai-exec"), false);
+  assert.equal(uiHtml.toLowerCase().includes("antigravity"), false);
+  assert.equal(uiHtml.includes("无可用无推理模型"), false);
   assert.match(uiHtml, /id="weekly-created-card"/);
   assert.match(uiHtml, /id="btn-weekly-continue"/);
   assert.match(uiHtml, /--color-background-primary/);
@@ -70,7 +73,8 @@ test("bundle manifest exposes the migrated Gitee UI, DSH model controls, client 
     const meta = JSON.parse(await fs.readFile(path.join(ROOT, `locale/${locale}.json`), "utf8")).meta;
     assert.equal(meta.title, "Gitee DevOps");
     assert.ok(meta.description.length > 80);
-    assert.match(meta.description, /ui\/message/);
+    assert.equal(meta.description.toLowerCase().includes("antigravity"), false);
+    assert.equal(meta.description.includes("ui/message"), false);
     assert.equal(meta.detail, undefined);
   }
 
@@ -80,7 +84,8 @@ test("bundle manifest exposes the migrated Gitee UI, DSH model controls, client 
   assert.match(client, /"sidebar\.panellist"/);
   assert.match(client, /"main"/);
   assert.match(client, /gitee-devops\/ui/);
-  assert.match(client, /dsh-ai-fallback-note/);
+  assert.equal(client.includes("dsh-ai-fallback-note"), false);
+  assert.equal(client.toLowerCase().includes("antigravity"), false);
   assert.ok(client.toLowerCase().includes(asciiEscaped("面板加载失败")));
   assert.ok(client.toLowerCase().includes(asciiEscaped("重试")));
 });
@@ -130,7 +135,7 @@ test("host registers the 11 model tools and authenticated routes, and cleans the
   };
 
   try {
-    apply(ctx, { dataDir: path.join(tmp, "data"), legacyDataDir: path.join(tmp, "missing") });
+    apply(ctx, { dataDir: path.join(tmp, "data") });
     for (let i = 0; i < 100 && tools.size < AGENT_TOOL_NAMES.length; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }

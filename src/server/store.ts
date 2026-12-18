@@ -17,7 +17,6 @@ export interface WorklogPreset {
 }
 
 export type WorklogMode = 'daily' | 'weekly';
-export type AiMatchExecutionMode = 'direct_api' | 'chat' | 'silent';
 export type AiModelSource = 'dsh' | 'direct_api';
 
 export interface DshAiModelSettings {
@@ -45,7 +44,6 @@ export interface AiModelSettings {
 export interface TeamSettings {
   worklogMode: WorklogMode;
   gitOnlySelfCommits: boolean;
-  aiMatchExecution: AiMatchExecutionMode;
 }
 
 export interface TeamTaskDefaults {
@@ -233,7 +231,6 @@ const DEFAULT_PREFERENCES: DevOpsPreferences = {
   teamSettings: {
     worklogMode: 'daily',
     gitOnlySelfCommits: true,
-    aiMatchExecution: 'chat',
   },
   aiModel: {
     enabled: true,
@@ -300,8 +297,8 @@ export class PreferencesStore {
           },
         },
         teamSettings: {
-          ...DEFAULT_PREFERENCES.teamSettings,
-          ...(parsed.teamSettings ?? {}),
+          worklogMode: parsed.teamSettings?.worklogMode === 'weekly' ? 'weekly' : 'daily',
+          gitOnlySelfCommits: parsed.teamSettings?.gitOnlySelfCommits !== false,
         },
         aiModel: {
           ...DEFAULT_PREFERENCES.aiModel,

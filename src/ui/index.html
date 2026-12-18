@@ -366,7 +366,7 @@
                 <div class="row gap-xs">
                   <i data-lucide="sparkles" class="icon-sm pt-muted-icon"></i>
                   <strong id="pr-card2-title">AI 智能创建 PR</strong>
-                  <span id="pr-ai-mode-tag" class="pt-tag-accent">直连模型 1~2 秒直出</span>
+                  <span id="pr-ai-mode-tag" class="pt-tag-accent">DSH 模型 · AI 拟稿</span>
                 </div>
                 <div class="row gap-xs">
                   <button id="btn-pr-go-settings" type="button" class="pt-pill-btn">模型 / 分支设置</button>
@@ -482,7 +482,7 @@
                 <select id="select-story" data-searchable="true"></select>
               </label>
               <div id="team-global-hint" class="pt-muted hidden">
-                未配置模型 API Key 时将使用本地 Git 规则匹配 Story；前往「设置」配置直连模型后可开启后台自动总结与自动回填。
+                未配置模型时将使用本地 Git 规则匹配 Story；前往「设置」配置模型后可开启后台自动总结与自动回填。
               </div>
             </div>
 
@@ -707,12 +707,12 @@
                 <div class="pt-setting-row">
                   <div class="pt-setting-meta">
                     <span class="pt-setting-name">模型来源</span>
-                    <span class="pt-setting-desc">直接复用 DeepSeek Harness 已配置的模型与凭据，或在插件内自定义 OpenAI 兼容 API。</span>
+                    <span class="pt-setting-desc">直接复用 DeepSeek Harness 已配置的模型与凭据，或在插件内使用自定义模型。</span>
                   </div>
                   <div class="pt-setting-control">
                     <select id="set-ai-model-source" data-menu-align="right">
                       <option value="dsh">DSH 可用模型（推荐）</option>
-                      <option value="direct_api">自定义 OpenAI 兼容 API</option>
+                      <option value="direct_api">自定义模型</option>
                     </select>
                   </div>
                 </div>
@@ -720,8 +720,8 @@
                 <div class="pt-setting-row pt-setting-row-stack" data-ai-dsh-row>
                   <div class="pt-setting-row-top">
                     <div class="pt-setting-meta">
-                      <span class="pt-setting-name">DSH 模型（关闭思考，直出结果）</span>
-                      <span class="pt-setting-desc" id="set-ai-dsh-status">正在读取支持关闭思考的 DSH 模型...</span>
+                      <span class="pt-setting-name">DSH 模型</span>
+                      <span class="pt-setting-desc" id="set-ai-dsh-status">正在读取 DSH 模型...</span>
                     </div>
                   </div>
                   <div class="grid-2" id="set-ai-dsh-picker">
@@ -733,20 +733,6 @@
                       <span class="field-label">Model</span>
                       <select id="set-ai-dsh-model" data-menu-align="right" data-searchable="true"></select>
                     </label>
-                  </div>
-                </div>
-
-                <div class="pt-setting-row">
-                  <div class="pt-setting-meta">
-                    <span class="pt-setting-name">AI 识别执行方式</span>
-                    <span class="pt-setting-desc">使用模型 API 或 DSH 模型完成总结；未配置模型时可用本地规则。「当前对话 Agent」需要宿主支持对话转发。</span>
-                  </div>
-                  <div class="pt-setting-control">
-                    <select id="set-team-ai-exec" data-menu-align="right">
-                      <option value="direct_api">模型 API（推荐 · 1~2 秒后台直出）</option>
-                      <option value="chat">当前对话 Agent（免外部 Key · 1 轮直填）</option>
-                      <option value="silent">后台 Antigravity 会话（免打扰）</option>
-                    </select>
                   </div>
                 </div>
 

@@ -295,7 +295,7 @@ test('PreferencesStore persists preferences atomically', async () => {
     assert.equal(reloaded.activeTenantId, 'ent-1');
     assert.equal(reloaded.activeSpace?.workspaceKey, 'PAY');
     assert.deepEqual(reloaded.worklogPreset.extraFields, { jhrgz: 5 });
-    assert.equal(reloaded.teamSettings.aiMatchExecution, 'chat');
+    assert.equal('aiMatchExecution' in reloaded.teamSettings, false);
     assert.equal(reloaded.teamSettings.worklogMode, 'daily');
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
@@ -349,9 +349,7 @@ test('MCP server exposes UI resource, entrypoints, and open_devops_panel over st
     const openTool = toolsRes.result.tools.find((t) => t.name === 'open_devops_panel');
     assert.ok(openTool);
     assert.equal(openTool._meta?.ui?.resourceUri, 'ui://gitee-devops/panel.html');
-    assert.deepEqual(openTool._meta?.['com.google.antigravity/ui']?.entrypoints, [
-      { type: 'global', title: 'Gitee DevOps' },
-    ]);
+    assert.equal(openTool._meta?.['com.google.antigravity/ui'], undefined);
 
     const appGetState = toolsRes.result.tools.find((t) => t.name === 'app_get_state');
     assert.deepEqual(appGetState._meta?.ui?.visibility, ['app']);

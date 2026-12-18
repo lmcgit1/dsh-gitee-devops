@@ -17,7 +17,7 @@ export interface DshModelRuntimeOptions {
 
 /**
  * Host-provided bridge to DeepSeek Harness's own model service. The server
- * never imports the DSH LLM runtime directly so the original MCP server can
+ * never imports the DSH LLM runtime directly so the MCP server can
  * still run standalone (for tests, stdio, or another host).
  */
 export interface DshModelRuntime {
