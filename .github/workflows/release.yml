@@ -1,0 +1,54 @@
+name: Release npm packages
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+          cache: pnpm
+      - name: Verify tag matches package version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" != "$tag" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${version}"
+            exit 1
+          fi
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build:cli-packages
+      - name: Publish platform packages then main package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          publish_if_missing() {
+            local dir="$1"
+            local name version
+            name="$(node -p "require('./${dir}/package.json').name")"
+            version="$(node -p "require('./${dir}/package.json').version")"
+            if npm view "${name}@${version}" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
+              echo "${name}@${version} already published, skipping"
+            else
+              (cd "$dir" && npm publish --access public)
+            fi
+          }
+          for dir in dist/cli-packages/*; do
+            publish_if_missing "$dir"
+          done
+          publish_if_missing "."

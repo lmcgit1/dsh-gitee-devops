@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <title>Gitee DevOps</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-root">
+
+    <!-- Instant zero-JS skeleton shell painted at byte 0 to prevent blank/white flash -->
+    <div id="boot-shell" class="pt-page" aria-hidden="true">
+      <div class="pt-page-inner">
+        <div class="boot-header">
+          <div class="row-between gap-sm">
+            <div class="pt-skel-pill" style="width: 220px;"></div>
+            <div class="pt-skel-pill" style="width: 82px;"></div>
+          </div>
+          <div class="pt-skel-bar"></div>
+        </div>
+        <div class="overview-grid">
+          <div class="pt-skel-card" style="height: 152px;"></div>
+          <div class="pt-skel-card" style="height: 152px;"></div>
+        </div>
+        <div class="pt-skel-card" style="height: 184px;"></div>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         PAGE 1: STANDALONE LOGIN PAGE
+         ========================================================= -->
+    <section id="login-page" class="auth-page hidden">
+      <div class="auth-container">
+        <div class="auth-topbar">
+          <button id="btn-login-back" class="pt-pill-btn hidden">
+            <i data-lucide="arrow-left" class="icon-xs"></i>
+            <span>返回工作台</span>
+          </button>
+        </div>
+
+        <div class="auth-brand">
+          <div class="brand-icon-wrap" aria-hidden="true">
+            <svg viewBox="0 0 128 128" width="22" height="22">
+              <path d="M64 16C37.49 16 16 37.49 16 64s21.49 48 48 48h37.6c5.74 0 10.4-4.66 10.4-10.4V64c0-5.74-4.66-10.4-10.4-10.4H59.2c-5.3 0-9.6 4.3-9.6 9.6v4.8c0 5.3 4.3 9.6 9.6 9.6h23.2c3.09 0 5.6 2.51 5.6 5.6v4.8c0 3.09-2.51 5.6-5.6 5.6H64c-16.35 0-29.6-13.25-29.6-29.6S47.65 34.4 64 34.4h37.6c5.74 0 10.4-4.66 10.4-10.4S107.34 16 101.6 16H64z" fill="currentColor"/>
+            </svg>
+          </div>
+          <h1 class="auth-title">连接 Gitee DevOps</h1>
+          <p class="auth-subtitle">登录本地 gitee CLI 后，即可同步租户、收藏空间与流水线</p>
+        </div>
+
+        <div id="login-banner" class="pt-alert pt-alert-danger hidden"></div>
+
+        <div class="pt-card pt-metric auth-card space-y-md">
+          <label class="field">
+            <span class="field-label">Gitee 服务地址</span>
+            <input id="login-host" type="url" value="" placeholder="例如 https://osc.gitee.work" />
+          </label>
+
+          <label class="field">
+            <span class="field-label">个人访问令牌（PAT）</span>
+            <input id="login-token" type="password" placeholder="粘贴 Personal Access Token" />
+          </label>
+
+          <details class="advanced-box">
+            <summary>高级连接选项（Profile / 认证方式）</summary>
+            <div class="advanced-inner space-y-sm">
+              <div class="grid-2">
+                <label class="field">
+                  <span class="field-label">Profile 名称</span>
+                  <input id="login-profile" type="text" value="personal" />
+                </label>
+                <label class="field">
+                  <span class="field-label">认证方式</span>
+                  <select id="login-method">
+                    <option value="pat">pat</option>
+                    <option value="enterprise">enterprise</option>
+                    <option value="oauth">oauth</option>
+                  </select>
+                </label>
+              </div>
+              <label class="checkbox-row">
+                <input id="login-insecure" type="checkbox" />
+                <span>无系统 Keyring 环境（--insecure-storage）</span>
+              </label>
+            </div>
+          </details>
+
+          <button id="btn-do-login" class="btn btn-primary btn-block">登录并继续</button>
+        </div>
+
+        <div class="auth-footer">
+          <span class="pt-muted">凭据仅交由本机 <span class="mono">gitee auth login</span> 保存</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         PAGE 2: CONTEXT SETUP PAGE (POWERTOOLS VERTICAL STYLE)
+         ========================================================= -->
+    <section id="setup-page" class="setup-page hidden">
+      <div class="setup-container space-y-lg">
+        <!-- Top step breadcrumb: clickable 1. 选择租户 › 2. 选择空间 -->
+        <div class="row-between">
+          <nav class="pt-step-crumb" aria-label="初始化步骤">
+            <button id="step-crumb-1" type="button" class="pt-crumb-item active" title="选择企业租户">
+              <span>1. 选择租户</span>
+            </button>
+            <i data-lucide="chevron-right" class="icon-xs pt-crumb-sep"></i>
+            <span id="step-crumb-2" class="pt-crumb-item">2. 选择空间</span>
+          </nav>
+          <div class="row gap-xs">
+            <button id="btn-setup-refresh" class="pt-pill-btn" title="忽略本地缓存，重新从 Gitee 拉取最新列表">
+              <i data-lucide="refresh-cw" class="icon-xs"></i>
+              <span id="setup-refresh-label">刷新列表</span>
+            </button>
+            <button id="btn-setup-cancel" class="pt-pill-btn hidden">返回工作台</button>
+            <button id="btn-setup-switch-account" class="pt-pill-btn">
+              <i data-lucide="log-out" class="icon-xs"></i>
+              <span>切换账号</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="setup-banner" class="pt-alert pt-alert-danger hidden"></div>
+
+        <!-- Step 1: Select Tenant -->
+        <div id="setup-step-tenant" class="space-y-md">
+          <div class="setup-heading">
+            <div class="pt-heading-icon" aria-hidden="true">
+              <i data-lucide="building-2" class="icon-lg"></i>
+            </div>
+            <div class="setup-heading-text">
+              <h2 class="setup-title">选择企业租户</h2>
+              <p class="pt-muted">绑定默认企业上下文，并同步可见空间</p>
+            </div>
+          </div>
+
+          <div id="setup-tenant-list" class="choice-list"></div>
+        </div>
+
+        <!-- Step 2: Select Collected Space -->
+        <div id="setup-step-space" class="space-y-md hidden">
+          <div class="space-y-md">
+            <div class="setup-heading">
+              <div class="pt-heading-icon" aria-hidden="true">
+                <i data-lucide="star" class="icon-lg"></i>
+              </div>
+              <div class="setup-heading-text">
+                <h2 class="setup-title">选择我收藏的空间</h2>
+                <p class="pt-muted">当前租户：<strong id="setup-chosen-tenant" class="text-strong">—</strong></p>
+              </div>
+            </div>
+
+            <div class="row-between gap-sm">
+              <div class="pt-search">
+                <i data-lucide="search" class="icon-sm"></i>
+                <input id="setup-space-search" type="search" placeholder="搜索空间名称或 Key..." />
+              </div>
+              <label class="pt-filter-chip cursor-pointer">
+                <input id="setup-space-collected-only" type="checkbox" checked />
+                <span>仅已收藏</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="setup-space-list" class="choice-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         PAGE 3: MAIN WORKSPACE SHELL (POWERTOOLS CENTERED LAYOUT)
+         ========================================================= -->
+    <div id="workspace-shell" class="pt-page hidden">
+      <div class="pt-page-inner">
+
+        <!-- Header (2-row Powertools layout: Context Breadcrumb + Refresh, Full-width Tabs) -->
+        <header class="pt-header">
+          <div class="row-between gap-sm">
+            <button id="btn-context-crumb" class="pt-ctx-crumb" title="点击切换工作空间或企业租户">
+              <i data-lucide="building-2" class="icon-xs pt-ctx-icon"></i>
+              <span id="ctx-tenant-label" class="pt-ctx-tenant truncate">选择租户</span>
+              <span class="pt-ctx-sep">/</span>
+              <span id="ctx-space-label" class="pt-ctx-space truncate">选择空间</span>
+              <i data-lucide="chevron-down" class="icon-xs pt-ctx-chevron"></i>
+            </button>
+
+            <button id="btn-refresh" class="pt-pill-btn" title="同步租户、空间、仓库、迭代与流水线最新数据">
+              <i data-lucide="refresh-cw" class="icon-xs"></i>
+              <span id="workspace-refresh-label">刷新数据</span>
+            </button>
+          </div>
+
+          <nav class="pt-tabs" role="tablist">
+            <button data-tab="overview" class="pt-tab" aria-current="page">概览</button>
+            <button data-tab="pr" class="pt-tab">Code &amp; PR</button>
+            <button data-tab="team" class="pt-tab">Team · 工时</button>
+            <button data-tab="ci" class="pt-tab">流水线</button>
+            <button data-tab="logs" class="pt-tab">
+              <i data-lucide="terminal" class="icon-xs"></i>
+              <span>日志</span>
+              <span id="logs-tab-count" class="pt-tab-count">0</span>
+            </button>
+            <button data-tab="settings" class="pt-tab">设置</button>
+          </nav>
+        </header>
+
+        <div id="banner" class="pt-alert pt-alert-danger hidden"></div>
+
+        <!-- Tab Content -->
+        <main class="pt-main">
+          <!-- Tab: Overview (Read-only Stats, Reminders & Copyable Pipeline Builds) -->
+          <section id="tab-overview" class="space-y-lg">
+            <div class="overview-grid">
+              <div class="pt-card pt-metric">
+                <div class="row-between gap-sm">
+                  <div class="row gap-sm min-w-0">
+                    <div class="pt-metric-icon">
+                      <i data-lucide="git-branch" class="icon-sm"></i>
+                    </div>
+                    <strong>Code &amp; PR</strong>
+                  </div>
+                  <span id="ov-repo-badge" class="pt-tag-accent truncate" style="max-width: 150px;">未选仓库</span>
+                </div>
+
+                <div id="ov-code-stats" class="ov-stat-list">
+                  <div class="pt-muted">正在检查工作区状态...</div>
+                </div>
+
+                <div class="row-between pt-ov-footer">
+                  <span id="ov-pr-status-pill" class="pt-tag-muted truncate">暂无 PR 状态</span>
+                  <button id="btn-ov-go-pr" class="pt-pill-btn">
+                    <span>前往 Code &amp; PR</span>
+                    <i data-lucide="chevron-right" class="icon-xs"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="pt-card pt-metric">
+                <div class="row-between gap-sm">
+                  <div class="row gap-sm min-w-0">
+                    <div class="pt-metric-icon">
+                      <i data-lucide="clock" class="icon-sm"></i>
+                    </div>
+                    <strong>Team · 迭代与 Task</strong>
+                  </div>
+                  <span id="ov-task-defaults-badge" class="pt-tag-muted">默认字段</span>
+                </div>
+
+                <div id="ov-team-stats" class="ov-stat-list">
+                  <div class="pt-muted">正在加载当前迭代...</div>
+                </div>
+
+                <div class="row-between pt-ov-footer">
+                  <span id="ov-team-status-pill" class="pt-tag-muted truncate">工时统计</span>
+                  <button id="btn-ov-go-team" class="pt-pill-btn">
+                    <span>前往 Team · 工时</span>
+                    <i data-lucide="chevron-right" class="icon-xs"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-card pt-metric space-y-md">
+              <div class="row-between gap-sm flex-wrap">
+                <div class="row gap-sm min-w-0">
+                  <div class="pt-metric-icon">
+                    <i data-lucide="activity" class="icon-sm"></i>
+                  </div>
+                  <strong id="ov-ci-title">收藏流水线 · 最近 5 次构建</strong>
+                  <span id="ov-ci-source-badge" class="pt-tag-muted">已收藏</span>
+                </div>
+                <div class="row gap-xs flex-wrap">
+                  <div class="ov-pipe-select">
+                    <select id="ov-select-pipeline" data-variant="pill"></select>
+                  </div>
+                  <button id="btn-ov-refresh-ci" class="pt-icon-btn" title="刷新流水线构建">
+                    <i data-lucide="refresh-cw" class="icon-xs"></i>
+                  </button>
+                  <button id="btn-ov-go-ci" class="pt-pill-btn">
+                    <span>全部记录</span>
+                    <i data-lucide="chevron-right" class="icon-xs"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div id="ov-ci-runs-list" class="stack gap-xs">
+                <div class="pt-muted">正在加载收藏流水线...</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tab: Code & PR -->
+          <section id="tab-pr" class="space-y-lg hidden">
+            <div class="pt-card space-y-md">
+              <div class="row-between gap-sm flex-wrap">
+                <div class="row gap-xs">
+                  <i data-lucide="folder-git-2" class="icon-sm pt-muted-icon"></i>
+                  <strong>本地仓库与分支上下文</strong>
+                </div>
+                <div class="row gap-xs">
+                  <button id="btn-toggle-star" type="button" class="pt-pill-btn hidden">
+                    <i data-lucide="star" class="icon-xs"></i>
+                    <span id="repo-star-label">收藏仓库</span>
+                  </button>
+                  <button id="btn-refresh-code-ws" type="button" class="pt-pill-btn">
+                    <i data-lucide="refresh-cw" class="icon-xs"></i>
+                    <span>刷新状态</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <label class="field">
+                  <span class="field-label">本地 Git 仓库目录</span>
+                  <select id="select-local-repo" data-searchable="true"></select>
+                </label>
+                <div class="field">
+                  <span class="field-label">当前分支（源分支）</span>
+                  <div class="pt-branch-row">
+                    <select id="select-local-branch" data-searchable="true"></select>
+                    <button id="btn-toggle-new-branch" type="button" class="pt-pill-btn" title="基于当前改动新建分支">
+                      <i data-lucide="plus" class="icon-xs"></i>
+                      <span>新建</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="code-new-branch-bar" class="pt-inline-branch-bar hidden">
+                <input id="code-new-branch-input" type="text" placeholder="输入新分支名，如 feat/auto-pr（保留当前未提交改动）" />
+                <div class="row gap-xs">
+                  <button id="btn-confirm-new-branch" type="button" class="btn btn-primary btn-sm">创建并切换</button>
+                  <button id="btn-cancel-new-branch" type="button" class="pt-pill-btn">取消</button>
+                </div>
+              </div>
+
+              <div id="code-ws-empty-hint" class="pt-muted hidden">
+                暂未配置本地 Git 仓库目录；<button type="button" class="pt-link-btn" id="btn-code-go-settings">前往设置选择本地仓库目录</button>
+              </div>
+
+              <div id="code-ws-status-bar" class="pt-code-status-bar hidden">
+                <div class="row-between gap-sm flex-wrap">
+                  <div class="row gap-xs flex-wrap">
+                    <i data-lucide="git-branch" class="icon-xs pt-muted-icon"></i>
+                    <span id="code-branch-badge" class="mono strong">-</span>
+                    <span class="pt-muted">→</span>
+                    <span id="code-target-badge" class="mono pt-muted">main</span>
+                    <span id="code-remote-badge" class="pt-tag-muted mono hidden"></span>
+                  </div>
+                  <div class="row gap-xs flex-wrap" id="code-ws-badges"></div>
+                </div>
+                <div id="code-same-branch-warn" class="pt-existing-pr hidden">
+                  <span>当前与目标分支均为 <strong id="code-same-branch-name" class="mono"></strong>，已切换为「直接提交 Commit」模式；如需走 PR，可新建分支。</span>
+                  <button id="btn-quick-new-branch" type="button" class="pt-pill-btn">+ 新建开发分支</button>
+                </div>
+                <pre id="code-diff-preview" class="pt-cmd-box pt-code-diff-preview hidden"></pre>
+                <div id="code-existing-pr-banner" class="pt-existing-pr hidden"></div>
+              </div>
+            </div>
+
+            <div class="pt-card pt-metric space-y-md">
+              <div class="row-between gap-sm flex-wrap">
+                <div class="row gap-xs">
+                  <i data-lucide="sparkles" class="icon-sm pt-muted-icon"></i>
+                  <strong id="pr-card2-title">AI 智能创建 PR</strong>
+                  <span id="pr-ai-mode-tag" class="pt-tag-accent">直连模型 1~2 秒直出</span>
+                </div>
+                <div class="row gap-xs">
+                  <button id="btn-pr-go-settings" type="button" class="pt-pill-btn">模型 / 分支设置</button>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <label class="field">
+                  <span class="field-label">目标分支</span>
+                  <select id="pr-target-branch" data-searchable="true"></select>
+                </label>
+                <label id="pr-story-field" class="field">
+                  <span class="field-label">关联迭代 Story（可选）</span>
+                  <select id="pr-story-select" data-searchable="true"></select>
+                </label>
+              </div>
+
+              <div class="row-between gap-sm flex-wrap">
+                <button id="btn-generate-pr-draft" type="button" class="btn btn-primary btn-sm">
+                  <i data-lucide="sparkles" class="icon-xs"></i>
+                  <span id="pr-draft-btn-label">AI 生成 Commit 与 PR 草稿</span>
+                </button>
+                <span id="pr-draft-source-hint" class="pt-muted">先预览确认提交清单与内容，再推送到远端创建 PR</span>
+              </div>
+
+              <div id="pr-editor-box" class="space-y-sm">
+                <label id="pr-commit-wrap" class="field hidden">
+                  <span id="pr-commit-label" class="field-label">Commit Message（检测到未提交改动，推送前统一提交）</span>
+                  <input id="pr-commit-message" type="text" placeholder="点击上方 AI 生成，或手动输入符合 commitlint 的提交信息" />
+                </label>
+
+                <div id="pr-commit-clean-note" class="pt-muted hidden"></div>
+
+                <label id="pr-title-wrap" class="field">
+                  <span class="field-label">PR 标题</span>
+                  <input id="pr-title" type="text" placeholder="点击上方 AI 生成 PR 标题，或手动输入" />
+                </label>
+
+                <label id="pr-body-wrap" class="field">
+                  <span class="field-label">PR 描述（Markdown）</span>
+                  <textarea id="pr-body" rows="5" placeholder="AI 将自动归纳变更内容与验证说明，可自由微调..."></textarea>
+                </label>
+
+                <div class="row-between gap-sm flex-wrap">
+                  <div>
+                    <label id="pr-remove-source-wrap" class="checkbox-row">
+                      <input id="pr-remove-source" type="checkbox" />
+                      <span>合并后删除源分支</span>
+                    </label>
+                    <label id="pr-push-switch-wrap" class="row gap-xs cursor-pointer hidden">
+                      <span class="pt-switch">
+                        <input id="pr-push-same-branch" type="checkbox" />
+                        <span class="pt-switch-track"><span class="pt-switch-thumb"></span></span>
+                      </span>
+                      <span class="pt-muted">同时推送到远端（触发检测钩子）</span>
+                    </label>
+                  </div>
+                  <button id="btn-submit-auto-pr" type="button" class="btn btn-primary btn-sm">
+                    <i data-lucide="check" class="icon-xs"></i>
+                    <span id="pr-submit-btn-label">确认推送并创建 PR</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="pr-hook-confirm-bar" class="pt-existing-pr hidden">
+                <div class="space-y-xs" style="flex: 1; min-width: 220px;">
+                  <div class="strong">推送检测钩子需要交互确认</div>
+                  <div id="pr-hook-confirm-msg" class="pt-muted">安全审计检测到漏洞提示，非终端环境无法输入 y/N；可确认忽略审计告警并继续推送，或取消推送后修复。</div>
+                </div>
+                <div class="row gap-xs flex-wrap">
+                  <button id="btn-retry-skip-audit" type="button" class="btn btn-primary btn-sm">忽略审计提示并继续推送</button>
+                  <button id="btn-cancel-hook-confirm" type="button" class="pt-pill-btn">取消推送</button>
+                </div>
+              </div>
+
+              <pre id="pr-hook-log-box" class="pt-cmd-box pt-code-diff-preview hidden"></pre>
+              <div id="pr-created-result" class="pt-draft-bar space-y-xs hidden"></div>
+            </div>
+          </section>
+
+          <!-- Tab: Team Sprint & Lightweight Task Worklog Flow -->
+          <section id="tab-team" class="space-y-lg hidden">
+            <div class="pt-card space-y-md">
+              <div class="row-between gap-sm flex-wrap">
+                <div class="row gap-xs">
+                  <i data-lucide="layers" class="icon-sm pt-muted-icon"></i>
+                  <strong id="team-step1-title">选择迭代与 Story</strong>
+                  <span id="story-loading-tag" class="pt-tag-muted hidden">加载 Story 中...</span>
+                </div>
+                <div class="row gap-xs flex-wrap">
+                  <div class="pt-segmented" role="group" aria-label="工时填报模式">
+                    <button id="btn-mode-daily" type="button" class="pt-seg-btn active">按天 · 今日</button>
+                    <button id="btn-mode-weekly" type="button" class="pt-seg-btn">按周 · 5天</button>
+                  </div>
+                  <button id="btn-agent-match-story" class="pt-pill-btn">
+                    <i data-lucide="sparkles" class="icon-xs"></i>
+                    <span id="agent-match-label">AI 识别今日工作</span>
+                  </button>
+                </div>
+              </div>
+              <div class="grid-2" id="team-step1-row">
+                <label class="field">
+                  <span class="field-label">当前迭代（按日期自动定位）</span>
+                  <select id="select-sprint"></select>
+                </label>
+                <label class="field" id="team-story-search-wrap">
+                  <span class="field-label">筛选 Story</span>
+                  <input id="story-search" type="text" placeholder="输入关键词筛选 Story..." />
+                </label>
+              </div>
+              <label class="field" id="team-story-select-wrap">
+                <span class="field-label">目标 Story（在其下新建 Task）</span>
+                <select id="select-story" data-searchable="true"></select>
+              </label>
+              <div id="team-global-hint" class="pt-muted hidden">
+                未配置模型 API Key 时将使用本地 Git 规则匹配 Story；前往「设置」配置直连模型后可开启后台自动总结与自动回填。
+              </div>
+            </div>
+
+            <div id="team-daily-panel" class="space-y-lg">
+              <div id="task-draft-bar" class="pt-draft-bar space-y-sm hidden">
+                <div class="pt-draft-header">
+                  <div class="pt-draft-title">
+                    <i data-lucide="sparkles" class="icon-xs pt-muted-icon"></i>
+                    <span class="strong">今日工作候选</span>
+                  </div>
+                  <button id="btn-clear-draft" type="button" class="pt-pill-btn">清除</button>
+                </div>
+                <div id="task-draft-source" class="pt-draft-summary"></div>
+                <div id="task-draft-pills" class="pt-draft-pills"></div>
+                <div id="task-draft-reason" class="pt-muted"></div>
+              </div>
+
+              <div class="pt-card pt-metric space-y-md">
+                <div class="row-between gap-sm flex-wrap">
+                  <div class="row gap-xs min-w-0">
+                    <i data-lucide="plus-circle" class="icon-sm pt-muted-icon"></i>
+                    <strong>在 Story 下新建 Task 并提交工时核对</strong>
+                    <span id="new-task-parent-badge" class="pt-tag-accent mono">未选 Story</span>
+                  </div>
+                  <div class="row gap-xs">
+                    <button id="btn-date-today" class="pt-pill-btn">今天</button>
+                    <button id="btn-date-week" class="pt-pill-btn">本周工作日</button>
+                    <button id="btn-go-task-settings" class="pt-pill-btn">默认字段配置</button>
+                  </div>
+                </div>
+
+                <label class="field">
+                  <span class="field-label">Task 标题 *</span>
+                  <input id="new-task-title" type="text" placeholder="如：完成源盾可信仓概览页与工时自动化对接" />
+                </label>
+
+                <div class="grid-3">
+                  <label class="field">
+                    <span class="field-label">开始日期</span>
+                    <input id="new-task-start" type="date" />
+                  </label>
+                  <label class="field">
+                    <span class="field-label">结束日期</span>
+                    <input id="new-task-end" type="date" />
+                  </label>
+                  <label class="field">
+                    <span class="field-label">工时 / 预估工作量（人天）</span>
+                    <input id="new-task-workload" type="number" step="0.5" min="0.5" value="1" />
+                  </label>
+                </div>
+
+                <div class="row-between">
+                  <span class="pt-muted">创建后自动流转状态至「工时核对中」等待产品经理审核</span>
+                  <label class="pt-switch">
+                    <input id="new-task-auto-transition" type="checkbox" checked />
+                    <span class="pt-switch-track"><span class="pt-switch-thumb"></span></span>
+                  </label>
+                </div>
+
+                <div id="new-task-time-preview" class="pt-cmd-box">计划与实际时间将同步自动填充</div>
+
+                <div class="row-between">
+                  <span id="new-task-result" class="pt-muted"></span>
+                  <button id="btn-create-task" class="btn btn-primary btn-sm">
+                    <i data-lucide="check" class="icon-xs"></i>
+                    <span>创建 Task 并提交核对</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="team-weekly-panel" class="space-y-lg hidden">
+              <div id="weekly-edit-card" class="pt-card pt-metric space-y-md">
+                <div class="row-between gap-sm flex-wrap">
+                  <div class="row gap-xs min-w-0">
+                    <i data-lucide="calendar-range" class="icon-sm pt-muted-icon"></i>
+                    <strong>本周待提交 Task（各条自选归属 Story）</strong>
+                    <span id="weekly-total-badge" class="pt-tag-success mono">合计 5 / 5 人天</span>
+                  </div>
+                  <div class="row gap-xs">
+                    <button id="btn-weekly-add-row" type="button" class="pt-pill-btn">
+                      <i data-lucide="plus" class="icon-xs"></i>
+                      <span>拆分一条</span>
+                    </button>
+                    <button id="btn-weekly-go-settings" type="button" class="pt-pill-btn">默认字段配置</button>
+                  </div>
+                </div>
+
+                <div id="weekly-draft-bar" class="pt-draft-bar space-y-xs hidden">
+                  <div class="pt-draft-header">
+                    <div class="pt-draft-title">
+                      <i data-lucide="sparkles" class="icon-xs pt-muted-icon"></i>
+                      <span class="strong">本周工作汇总</span>
+                    </div>
+                    <button id="btn-clear-weekly-draft" type="button" class="pt-pill-btn">重置</button>
+                  </div>
+                  <div id="weekly-draft-source" class="pt-draft-summary"></div>
+                  <div id="weekly-draft-reason" class="pt-muted"></div>
+                </div>
+
+                <div id="weekly-task-list" class="space-y-md"></div>
+
+                <div class="row-between">
+                  <span class="pt-muted">创建后自动流转状态至「工时核对中」等待产品经理审核</span>
+                  <label class="pt-switch">
+                    <input id="weekly-auto-transition" type="checkbox" checked />
+                    <span class="pt-switch-track"><span class="pt-switch-thumb"></span></span>
+                  </label>
+                </div>
+
+                <div class="row-between gap-sm flex-wrap">
+                  <span id="weekly-batch-result" class="pt-muted"></span>
+                  <button id="btn-create-weekly-tasks" type="button" class="btn btn-primary btn-sm">
+                    <i data-lucide="check" class="icon-xs"></i>
+                    <span id="weekly-submit-label">一键创建已选 1 条并提交核对</span>
+                  </button>
+                </div>
+              </div>
+              <div id="weekly-created-card" class="pt-card space-y-md hidden">
+                <div class="row-between gap-sm flex-wrap">
+                  <div class="row gap-xs min-w-0">
+                    <i data-lucide="check" class="icon-sm pt-muted-icon"></i>
+                    <strong>本周任务已创建</strong>
+                  </div>
+                  <span id="weekly-created-badge" class="pt-tag-success mono">本周已录入 0 / 5 人天</span>
+                </div>
+                <div id="weekly-created-summary" class="pt-muted" role="status"></div>
+                <div id="weekly-created-keys" class="pt-draft-pills"></div>
+                <div class="row-between gap-sm flex-wrap">
+                  <span class="pt-muted">已创建的 Task 不会再次出现在待提交列表；如有遗漏，可继续补充。</span>
+                  <div class="row gap-xs">
+                    <button id="btn-copy-weekly-keys" type="button" class="pt-pill-btn">
+                      <i data-lucide="copy" class="icon-xs"></i>
+                      <span class="copy-btn-text">复制编号</span>
+                    </button>
+                    <button id="btn-weekly-continue" type="button" class="btn btn-primary btn-sm">
+                      <i data-lucide="plus-circle" class="icon-xs"></i>
+                      <span>继续补充 Task</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tab: CI/CD Pipeline -->
+          <section id="tab-ci" class="space-y-lg hidden">
+            <div class="pt-card space-y-sm">
+              <div class="row-between gap-sm flex-wrap">
+                <strong>流水线选择</strong>
+                <div class="row gap-md flex-wrap">
+                  <label class="checkbox-row">
+                    <input id="ci-favorites-only" type="checkbox" checked />
+                    <span>仅看我的收藏</span>
+                  </label>
+                  <label class="checkbox-row">
+                    <input id="ci-linked-only" type="checkbox" checked />
+                    <span>仅看当前仓库关联</span>
+                  </label>
+                </div>
+              </div>
+              <div>
+                <select id="select-pipeline"></select>
+              </div>
+            </div>
+
+            <div class="pt-card pt-metric space-y-sm">
+              <div class="row-between gap-sm flex-wrap">
+                <div class="space-y-xs">
+                  <div class="pt-muted">最新构建号</div>
+                  <div class="row gap-sm">
+                    <span id="ci-latest-num" class="pt-value mono">—</span>
+                    <span id="ci-latest-status" class="pt-tag-muted">—</span>
+                  </div>
+                  <div id="ci-latest-meta" class="pt-muted">请选择流水线</div>
+                </div>
+                <div class="row gap-xs">
+                  <button id="btn-copy-build" class="btn btn-primary btn-sm">
+                    <i data-lucide="copy" class="icon-xs"></i>
+                    <span>复制构建号</span>
+                  </button>
+                  <button id="btn-refresh-ci" class="btn btn-sm">
+                    <i data-lucide="refresh-cw" class="icon-xs"></i>
+                    <span>刷新</span>
+                  </button>
+                </div>
+              </div>
+              <div id="ci-latest-images" class="stack gap-xs hidden"></div>
+            </div>
+
+            <div class="pt-card space-y-sm">
+              <div class="row-between gap-sm flex-wrap">
+                <strong>最近构建历史</strong>
+                <span class="pt-muted">含时间、耗时、触发人与镜像地址</span>
+              </div>
+              <div id="ci-history-list" class="stack gap-xs">
+                <div class="pt-muted">暂无数据</div>
+              </div>
+              <div id="ci-more-wrap" class="row-between gap-sm hidden">
+                <span id="ci-more-count" class="pt-muted"></span>
+                <button id="btn-ci-load-more" type="button" class="pt-pill-btn">展开更多</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tab: Settings (Full-width Powertools Style) -->
+          <section id="tab-settings" class="space-y-lg hidden">
+            <!-- 0. Direct AI Model & Background Auto-Summarize -->
+            <div class="pt-settings-section">
+              <div class="pt-settings-header">
+                <div class="row gap-xs">
+                  <span class="pt-settings-title">AI 自动总结与模型配置</span>
+                  <span id="set-ai-saved-msg" class="pt-muted"></span>
+                </div>
+                <button id="btn-test-ai-model" type="button" class="pt-pill-btn">
+                  <i data-lucide="zap" class="icon-xs"></i>
+                  <span id="ai-test-label">测试连接</span>
+                </button>
+              </div>
+
+              <div class="pt-settings-group">
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">模型来源</span>
+                    <span class="pt-setting-desc">直接复用 DeepSeek Harness 已配置的模型与凭据，或在插件内自定义 OpenAI 兼容 API。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <select id="set-ai-model-source" data-menu-align="right">
+                      <option value="dsh">DSH 可用模型（推荐）</option>
+                      <option value="direct_api">自定义 OpenAI 兼容 API</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row pt-setting-row-stack" data-ai-dsh-row>
+                  <div class="pt-setting-row-top">
+                    <div class="pt-setting-meta">
+                      <span class="pt-setting-name">DSH 模型（关闭思考，直出结果）</span>
+                      <span class="pt-setting-desc" id="set-ai-dsh-status">正在读取支持关闭思考的 DSH 模型...</span>
+                    </div>
+                  </div>
+                  <div class="grid-2" id="set-ai-dsh-picker">
+                    <label class="field">
+                      <span class="field-label">Provider</span>
+                      <select id="set-ai-dsh-provider" data-menu-align="right" data-searchable="true"></select>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Model</span>
+                      <select id="set-ai-dsh-model" data-menu-align="right" data-searchable="true"></select>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">AI 识别执行方式</span>
+                    <span class="pt-setting-desc">使用模型 API 或 DSH 模型完成总结；未配置模型时可用本地规则。「当前对话 Agent」需要宿主支持对话转发。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <select id="set-team-ai-exec" data-menu-align="right">
+                      <option value="direct_api">模型 API（推荐 · 1~2 秒后台直出）</option>
+                      <option value="chat">当前对话 Agent（免外部 Key · 1 轮直填）</option>
+                      <option value="silent">后台 Antigravity 会话（免打扰）</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">后台定时自动总结与推送</span>
+                    <span class="pt-setting-desc">开启且模型可用时，后台周期检测 Git 新提交，有变化自动调用模型总结并推送到面板。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <select id="set-ai-interval" data-menu-align="right" class="pt-select-compact">
+                      <option value="5">每 5 分钟</option>
+                      <option value="10">每 10 分钟</option>
+                      <option value="15">每 15 分钟</option>
+                      <option value="30">每 30 分钟</option>
+                      <option value="60">每 1 小时</option>
+                      <option value="120" selected>每 2 小时</option>
+                    </select>
+                    <label class="pt-switch">
+                      <input id="set-ai-auto-enabled" type="checkbox" checked />
+                      <span class="pt-switch-track"><span class="pt-switch-thumb"></span></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row" data-ai-direct-row>
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">API Base URL</span>
+                    <span class="pt-setting-desc">支持 OpenAI 兼容接口（如 <span class="mono">https://api.deepseek.com/v1</span> 或网关地址）。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <input id="set-ai-base-url" type="text" placeholder="https://api.deepseek.com/v1" />
+                  </div>
+                </div>
+
+                <div class="pt-setting-row" data-ai-direct-row>
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">模型名称 (Model)</span>
+                    <span class="pt-setting-desc">建议填非深度推理的轻量高并发模型，如 <span class="mono">deepseek-chat</span>、<span class="mono">gpt-4o-mini</span>。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <input id="set-ai-model" type="text" placeholder="deepseek-chat" />
+                  </div>
+                </div>
+
+                <div class="pt-setting-row" data-ai-direct-row>
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">API Key</span>
+                    <span class="pt-setting-desc">
+                      仅保存在本机插件配置中，不会透传给其他模型；状态：
+                      <span id="set-ai-key-status" class="mono">未配置</span>
+                    </span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <input id="set-ai-api-key" type="password" placeholder="输入 sk-..." autocomplete="off" />
+                    <button id="btn-clear-ai-key" type="button" class="pt-pill-btn hidden">清除</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 1. Team Settings -->
+            <div class="pt-settings-section">
+              <div class="pt-settings-header">
+                <div class="row gap-xs">
+                  <span class="pt-settings-title">Team 设置</span>
+                  <span id="set-task-saved-msg" class="pt-muted"></span>
+                </div>
+                <button id="btn-load-task-fields" class="pt-pill-btn">
+                  <i data-lucide="refresh-cw" class="icon-xs"></i>
+                  <span id="task-fields-load-label">拉取空间选项</span>
+                </button>
+              </div>
+
+              <div class="pt-settings-group">
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">默认工时填报模式</span>
+                    <span class="pt-setting-desc">选择每天按当日提交填报（1 人天），或每周五汇总周一~周五提交集中填报（5 人天）。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <select id="set-team-worklog-mode" data-menu-align="right">
+                      <option value="daily">每天填报（1 天）</option>
+                      <option value="weekly">每周五集中填报（5 天）</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">识别工作时仅统计我的 Git 提交</span>
+                    <span class="pt-setting-desc">开启后，按本地 <span class="mono">git config user.email/name</span> 过滤提交记录，避免混入团队其他成员的提交。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <label class="pt-switch">
+                      <input id="set-team-git-self-only" type="checkbox" checked />
+                      <span class="pt-switch-track"><span class="pt-switch-thumb"></span></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">默认负责人为当前登录用户</span>
+                    <span class="pt-setting-desc">
+                      新建 Task 时自动通过 <span class="mono">gitee team user current</span> 绑定当前账号
+                      <span id="set-task-user-hint" class="mono"></span>
+                    </span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <label class="pt-switch">
+                      <input id="set-task-assignee-self" type="checkbox" checked />
+                      <span class="pt-switch-track"><span class="pt-switch-thumb"></span></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">优先级</span>
+                    <span class="pt-setting-desc">新建 Task 时默认填入的优先级，如待评估、P0-P4。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <select id="set-task-priority" data-menu-align="right"></select>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">工时成本归属</span>
+                    <span class="pt-setting-desc">默认工时成本归属类型，如主线产品、交付、售前、售后。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <select id="set-task-cost-owner" data-menu-align="right"></select>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">任务分类</span>
+                    <span class="pt-setting-desc">默认研发任务分类，如软件开发、部署任务。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <select id="set-task-category" data-menu-align="right"></select>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">所属产品</span>
+                    <span class="pt-setting-desc">新建 Task 时默认关联的 Gitee 产品线。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <select id="set-task-product" data-menu-align="right"></select>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">所属团队</span>
+                    <span class="pt-setting-desc">新建 Task 时默认归属的研发团队。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <select id="set-task-team" data-menu-align="right"></select>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">所属项目</span>
+                    <span class="pt-setting-desc">新建 Task 时默认所属项目，支持在下拉框内按关键词搜索筛选。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <select id="set-task-project" data-searchable="true" data-menu-align="right"></select>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">来源客户</span>
+                    <span class="pt-setting-desc">可选，需求或项目来源客户，支持下拉关键词搜索。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <select id="set-task-customer" data-searchable="true" data-menu-align="right"></select>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">其他默认字段 JSON</span>
+                    <span class="pt-setting-desc">除时间和工作量之外的其他扩展字段键值映射，创建 Task 时自动合并。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <input id="set-task-extra-json" type="text" value="{}" placeholder="{}" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Code Settings -->
+            <div class="pt-settings-section">
+              <div class="pt-settings-header">
+                <div class="row gap-xs">
+                  <span class="pt-settings-title">Code 设置</span>
+                </div>
+                <span id="set-code-saved-msg" class="pt-muted"></span>
+              </div>
+
+              <div class="pt-settings-group">
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">默认目标分支</span>
+                    <span class="pt-setting-desc">创建 Pull Request 时默认合入的远端目标分支名称。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <input id="set-code-target-branch" type="text" value="main" placeholder="main" />
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">默认代码仓库</span>
+                    <span class="pt-setting-desc">推送 PR 与过滤关联流水线时使用的默认仓库；留空则自动跟随本地 Git 工作区。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <select id="set-code-repo" data-menu-align="right"></select>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">仓库列表默认仅显示已收藏</span>
+                    <span class="pt-setting-desc">开启后，Code &amp; PR 页进入时默认仅展示个人收藏（偏好）仓库。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <label class="pt-switch">
+                      <input id="set-code-fav-only" type="checkbox" />
+                      <span class="pt-switch-track"><span class="pt-switch-thumb"></span></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row pt-setting-row-stack">
+                  <div class="pt-setting-row-top">
+                    <div class="pt-setting-meta">
+                      <span class="pt-setting-name">需要扫描的本地仓库目录</span>
+                      <span class="pt-setting-desc">AI 识别今日工作时仅读取这些本地 Git 仓库的今日提交记录；点击右侧调用系统文件夹选择器（支持 ⌘ 多选）。</span>
+                    </div>
+                    <div class="pt-setting-control">
+                      <button id="btn-pick-extra-paths" type="button" class="pt-picker-trigger" title="点击打开系统文件夹选择器">
+                        <i data-lucide="folder-open" class="icon-xs"></i>
+                        <span id="set-code-extra-picker-label">点击选择本地仓库目录...</span>
+                      </button>
+                      <button id="btn-toggle-manual-paths" type="button" class="pt-pill-btn" title="手动输入或粘贴路径">手动编辑</button>
+                    </div>
+                  </div>
+                  <div id="set-code-extra-chips" class="pt-path-chips hidden"></div>
+                  <div id="set-code-extra-manual" class="pt-setting-manual hidden">
+                    <input id="set-code-extra-paths" type="text" placeholder="多个路径用逗号分隔，例如 /Users/you/repoA, /Users/you/repoB" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Pipeline Settings -->
+            <div class="pt-settings-section">
+              <div class="pt-settings-header">
+                <div class="row gap-xs">
+                  <span class="pt-settings-title">流水线设置</span>
+                </div>
+                <span id="set-pipe-saved-msg" class="pt-muted"></span>
+              </div>
+
+              <div class="pt-settings-group">
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">默认选中流水线</span>
+                    <span class="pt-setting-desc">进入流水线页面与概览卡片时默认展示的流水线。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <select id="set-pipe-default" data-menu-align="right"></select>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">仅显示当前仓库关联流水线</span>
+                    <span class="pt-setting-desc">开启后，流水线页面默认按当前代码仓库过滤，关闭则展示空间下全部流水线。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <label class="pt-switch">
+                      <input id="set-pipe-linked-only" type="checkbox" checked />
+                      <span class="pt-switch-track"><span class="pt-switch-thumb"></span></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">优先展示已收藏流水线</span>
+                    <span class="pt-setting-desc">开启后，概览卡片与流水线页面默认优先仅展示已收藏流水线。</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <label class="pt-switch">
+                      <input id="set-pipe-overview-fav" type="checkbox" checked />
+                      <span class="pt-switch-track"><span class="pt-switch-thumb"></span></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Account & Context -->
+            <div class="pt-settings-section">
+              <div class="pt-settings-header">
+                <span class="pt-settings-title">账号与上下文</span>
+              </div>
+
+              <div class="pt-settings-group">
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <div class="row gap-xs">
+                      <span id="auth-dot" class="pt-status-dot"></span>
+                      <span class="pt-setting-name">当前 Gitee CLI 登录账号</span>
+                    </div>
+                    <span id="set-auth-account" class="pt-setting-desc mono">—</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <button id="btn-open-login" class="pt-pill-btn">切换账号</button>
+                  </div>
+                </div>
+
+                <div class="pt-setting-row">
+                  <div class="pt-setting-meta">
+                    <span class="pt-setting-name">当前企业租户与空间</span>
+                    <span id="set-auth-context" class="pt-setting-desc">—</span>
+                  </div>
+                  <div class="pt-setting-control">
+                    <button id="btn-settings-switch-context" class="pt-pill-btn">重新选择</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tab: CLI Execution Logs (Dedicated Tab) -->
+          <section id="tab-logs" class="space-y-md hidden">
+            <div class="pt-card space-y-sm">
+              <div class="row-between">
+                <div>
+                  <strong>CLI 执行审计日志</strong>
+                  <p class="pt-muted">记录插件与 Agent 调用 gitee / git CLI 的脱敏命令、退出码与耗时</p>
+                </div>
+                <button id="btn-refresh-logs" class="pt-pill-btn">
+                  <i data-lucide="refresh-cw" class="icon-xs"></i>
+                  <span>刷新日志</span>
+                </button>
+              </div>
+              <div id="trace-list" class="stack gap-xs">
+                <div class="pt-muted">暂无执行记录</div>
+              </div>
+            </div>
+          </section>
+        </main>
+
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

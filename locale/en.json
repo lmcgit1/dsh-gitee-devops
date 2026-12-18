@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Gitee DevOps",
+    "description": "Brings the original Antigravity Gitee DevOps plugin to DeepSeek Harness. The panel UI and color variables are preserved, with Code/PR, Team sprint stories and worklogs, Pipe CI/CD builds, and 11 agent tools. AI model settings can reuse DSH's available models (only models that support disabling reasoning are offered, so summaries return directly), while a custom OpenAI-compatible API remains available. Open it from the Gitee DevOps item in the left sidebar. On first use, sign in to the local gitee CLI inside the panel; preferences are stored in ~/.dsh/gitee-devops. Note: this DSH host does not expose the MCP Apps ui/message bridge yet, so chat-based AI matching falls back to the model API or local rules."
+  }
+}

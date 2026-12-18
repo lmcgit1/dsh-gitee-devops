@@ -1,0 +1,67 @@
+{
+  "name": "dsh-gitee-devops",
+  "version": "0.2.0",
+  "type": "module",
+  "description": "Gitee DevOps for DeepSeek Harness: the original Antigravity panel, sidebar integration, agent tools and gitee-devops skill.",
+  "author": "lmc1997",
+  "license": "MIT",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/client.js",
+    "cordis.patch.yml",
+    "assets/ui/index.html",
+    "assets/logo.svg",
+    "icon.svg",
+    "locale/*.json",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "optionalDependencies": {
+    "dsh-gitee-devops-cli-darwin-arm64": "0.2.0",
+    "dsh-gitee-devops-cli-darwin-x64": "0.2.0",
+    "dsh-gitee-devops-cli-linux-arm64": "0.2.0",
+    "dsh-gitee-devops-cli-linux-x64": "0.2.0",
+    "dsh-gitee-devops-cli-win32-x64": "0.2.0"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "scripts": {
+    "build": "vite build && node build.mjs",
+    "build:cli-packages": "node scripts/build-cli-packages.mjs",
+    "sync:gitee-cli": "node scripts/sync-gitee-cli.mjs",
+    "test": "pnpm build && node --test tests/*.test.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/core": "2.5.0",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "esbuild": "0.28.2",
+    "lucide": "1.90.0",
+    "vite": "6.4.6",
+    "vite-plugin-singlefile": "2.3.4",
+    "zod": "4.6.7"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  }
+}

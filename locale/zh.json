@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Gitee DevOps",
+    "description": "把原 Antigravity Gitee DevOps 插件带进 DeepSeek Harness：保留原面板的 UI 与颜色变量，提供 Code/PR、Team 迭代 Story 与工时填报、Pipe CI/CD 构建，以及 11 个 Agent 工具。AI 模型配置可直接复用 DSH 的可用模型（仅显示支持关闭思考的模型，调用时强制直出结果；自定义 OpenAI 兼容 API 仍保留）。打开方式：点击左侧栏的 Gitee DevOps。首次使用需在面板内登录本机 gitee CLI；偏好默认保存在 ~/.dsh/gitee-devops。注意：当前 DSH 宿主未接入对话转发（ui/message），面板里选择对话 Agent 进行 AI 匹配时会自动回退到模型 API 或本地规则。"
+  }
+}

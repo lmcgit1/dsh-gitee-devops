@@ -1,0 +1,4 @@
+# DSH bundle for the Gitee DevOps migration.
+- insert:
+    - id: gitee-devops
+      name: dsh-gitee-devops
