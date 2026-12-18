@@ -1,6 +1,6 @@
 {
   "name": "dsh-gitee-devops",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Gitee DevOps for DeepSeek Harness: the original Antigravity panel, sidebar integration, agent tools and gitee-devops skill.",
   "author": "lmc1997",
@@ -26,11 +26,11 @@
     "LICENSE"
   ],
   "optionalDependencies": {
-    "dsh-gitee-devops-cli-darwin-arm64": "0.2.0",
-    "dsh-gitee-devops-cli-darwin-x64": "0.2.0",
-    "dsh-gitee-devops-cli-linux-arm64": "0.2.0",
-    "dsh-gitee-devops-cli-linux-x64": "0.2.0",
-    "dsh-gitee-devops-cli-win32-x64": "0.2.0"
+    "dsh-gitee-devops-cli-darwin-arm64": "0.2.1",
+    "dsh-gitee-devops-cli-darwin-x64": "0.2.1",
+    "dsh-gitee-devops-cli-linux-arm64": "0.2.1",
+    "dsh-gitee-devops-cli-linux-x64": "0.2.1",
+    "dsh-gitee-devops-cli-win32-x64": "0.2.1"
   },
   "engines": {
     "dsh": "^0.3.0-rc.2"

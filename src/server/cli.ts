@@ -52,6 +52,24 @@ export function resolvePickerDefaultDir(candidate?: string): string {
   return os.homedir();
 }
 
+/** Builds a single PowerShell -Command argument with the initial path safely embedded. */
+export function buildWindowsFolderPickerArgs(startDir: string): string[] {
+  const escapedStartDir = startDir.replace(/'/g, "''");
+  const psScript = [
+    '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+    'Add-Type -AssemblyName System.Windows.Forms',
+    '$dlg = New-Object System.Windows.Forms.FolderBrowserDialog',
+    '$dlg.Description = "选择需要扫描的本地仓库目录"',
+    `$dlg.SelectedPath = '${escapedStartDir}'`,
+    'if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {',
+    '  Write-Output $dlg.SelectedPath',
+    '} else {',
+    '  exit 2',
+    '}',
+  ].join('; ');
+  return ['-NoProfile', '-STA', '-Command', psScript];
+}
+
 const GITEE_CLI_TARGETS: Record<string, { packageName: string; folder: string; file: string }> = {
   'darwin-arm64': {
     packageName: 'dsh-gitee-devops-cli-darwin-arm64',
@@ -477,21 +495,10 @@ export class CliRunner {
     }
 
     if (process.platform === 'win32') {
-      const psScript = [
-        'Add-Type -AssemblyName System.Windows.Forms',
-        '$dlg = New-Object System.Windows.Forms.FolderBrowserDialog',
-        '$dlg.Description = "选择需要扫描的本地仓库目录"',
-        '$dlg.SelectedPath = $args[0]',
-        'if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {',
-        '  Write-Output $dlg.SelectedPath',
-        '} else {',
-        '  exit 2',
-        '}',
-      ].join('; ');
       try {
         const { stdout } = await execFileAsync(
           'powershell',
-          ['-NoProfile', '-STA', '-Command', psScript, startDir],
+          buildWindowsFolderPickerArgs(startDir),
           { timeout: 180_000, maxBuffer: 1024 * 1024 },
         );
         const paths = normalizeFolderPaths(stdout.split(/\r?\n/));

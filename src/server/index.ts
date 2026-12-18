@@ -94,7 +94,7 @@ export function createGiteeDevOpsServer(
 
   const server = new McpServer({
     name: 'gitee-devops',
-    version: '0.2.0',
+    version: '0.2.1',
   });
 
   // Pre-warm local files (preferences, cache, UI HTML) in background without spawning CLI subprocesses

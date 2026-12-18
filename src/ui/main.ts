@@ -174,7 +174,8 @@ interface SnapshotState {
 
 type PageMode = 'login' | 'setup-tenant' | 'setup-space' | 'workspace';
 
-const app = new App({ name: 'Gitee DevOps', version: '0.2.0' }, {});
+const DEFAULT_GITEE_HOST = 'https://osc.gitee.work';
+const app = new App({ name: 'Gitee DevOps', version: '0.2.1' }, {});
 
 let state: SnapshotState | null = null;
 let currentTab = 'overview';
@@ -440,10 +441,8 @@ function applySnapshot(snapshot: SnapshotState, autoRoute = true) {
 
   const hostInput = $('login-host') as HTMLInputElement;
   if (!hostInput.value.trim()) {
-    const preferredHost = preferences.lastHost ?? (auth.loggedIn ? auth.host : undefined);
-    if (preferredHost) {
-      hostInput.value = preferredHost;
-    }
+    const preferredHost = preferences.lastHost?.trim() || (auth.loggedIn ? auth.host?.trim() : '');
+    hostInput.value = preferredHost || DEFAULT_GITEE_HOST;
   }
   if (auth.profile) {
     ($('login-profile') as HTMLInputElement).value = auth.profile;

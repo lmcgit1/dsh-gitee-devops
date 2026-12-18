@@ -81,8 +81,8 @@ pnpm test
 之后发版只需升级版本号、提交并推送 tag：
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.2.1
+git push origin v0.2.1
 ```
 
 平台包全部发布后，可以进一步为六个包配置 npm Trusted Publishing，改用 GitHub OIDC 并移除 `NPM_TOKEN`。

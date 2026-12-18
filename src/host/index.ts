@@ -225,7 +225,7 @@ export function apply(ctx: any, config: HostConfig = {}): void {
     server = created.server;
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
-    const mcpClient = new Client({ name: "dsh-gitee-devops", version: "0.2.0" });
+    const mcpClient = new Client({ name: "dsh-gitee-devops", version: "0.2.1" });
     await mcpClient.connect(clientTransport);
     client = mcpClient;
     if (stopped) return;

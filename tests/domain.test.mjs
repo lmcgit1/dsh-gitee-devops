@@ -7,6 +7,7 @@ import test from 'node:test';
 
 import {
   buildGitAuthorPattern,
+  buildWindowsFolderPickerArgs,
   normalizeFolderPaths,
   parseRepoFullPath,
   redactCliArgs,
@@ -964,6 +965,17 @@ test('resolvePickerDefaultDir picks existing directory or parent and falls back 
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('Windows folder picker embeds the initial directory in one PowerShell command argument', () => {
+  const initialDir = "C:\\Users\\O'Brien\\repos";
+  const args = buildWindowsFolderPickerArgs(initialDir);
+  assert.equal(args.length, 4);
+  assert.deepEqual(args.slice(0, 3), ['-NoProfile', '-STA', '-Command']);
+  assert.equal(args.includes(initialDir), false);
+  assert.match(args[3], /\[Console\]::OutputEncoding = \[System\.Text\.Encoding\]::UTF8/);
+  assert.ok(args[3].includes(`$dlg.SelectedPath = 'C:\\Users\\O''Brien\\repos'`));
+  assert.equal(args[3].includes('$args[0]'), false);
 });
 
 test('buildGitAuthorPattern and getCurrentWeekRange build clean weekly boundaries and author regex', () => {
